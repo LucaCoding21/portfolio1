@@ -63,7 +63,10 @@ export default function SeoHero() {
             </span>{" "}
             {words("without paying for ads.", 7)}
           </h1>
-          <p className={s.lede}>Turn Google into another source of customers, so you rely less on word of mouth.</p>
+          {/* "or outbound sales" added Dec 1 2026, by request */}
+          <p className={s.lede}>
+            Turn Google into another source of customers, so you rely less on word of mouth or outbound sales.
+          </p>
           <p className={s.promiseText}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden className={s.shield}>
               <path
