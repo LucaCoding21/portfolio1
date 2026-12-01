@@ -238,14 +238,14 @@ else addEventListener('load', idle, { once: true });
               "@context": "https://schema.org",
               "@graph": [
                 {
-                  "@type": ["LocalBusiness", "ProfessionalService"],
+                  "@type": ["Organization", "LocalBusiness", "ProfessionalService"],
                   "@id": "https://cloverfield.studio/#business",
                   "name": "Cloverfield Studio",
                   "alternateName": "Cloverfield",
                   "description":
                     "Web design and development studio in Surrey, BC. We make websites that bring in customers for local businesses, designed around what their customers are looking for. Our work has generated more than 3,000 inquiries.",
                   "url": "https://cloverfield.studio",
-                  "logo": "https://cloverfield.studio/og-image-v2.jpeg",
+                  "logo": "https://cloverfield.studio/brand-mark.png",
                   "image": "https://cloverfield.studio/og-image-v2.jpeg",
                   "address": {
                     "@type": "PostalAddress",
@@ -336,7 +336,6 @@ else addEventListener('load', idle, { once: true });
                     ],
                   },
                   "priceRange": "$$",
-                  "inLanguage": "en-CA",
                   // Same number as the Google Business Profile, so the two match.
                   "telephone": "+1-778-997-0335",
                   // The Google Business Profile: its Maps listing (by CID) and
