@@ -26,7 +26,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { CAL_URL } from "@/data/projects";
+import { SEO_CAL_URL } from "@/data/projects";
 import { useChipFill } from "@/lib/useChipFill";
 import { GUARANTEE_CLOSE, GUARANTEE_POINTS, GUARANTEE_QUOTE } from "./guarantee";
 import s from "./SeoGuarantee.module.css";
@@ -177,7 +177,7 @@ export default function SeoGuarantee() {
               </ul>
               <p className={s.moreClose}>
                 {GUARANTEE_CLOSE}{" "}
-                <a href={CAL_URL} target="_blank" rel="noopener noreferrer">
+                <a href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
                   Book a free SEO call
                 </a>
               </p>

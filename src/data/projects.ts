@@ -312,6 +312,9 @@ export const STUDIO_STATS = [
 
 /** Booking page. Every booking CTA opens it in a new tab. */
 export const CAL_URL = "https://cal.com/cloverfield/30min";
+/** The monthly SEO page's own booking page (Dec 3 2026): every booking button
+ *  on /seo opens it in a new tab; the rest of the site keeps CAL_URL. */
+export const SEO_CAL_URL = "https://cal.com/cloverfield/seo-call";
 /**
  * The free website review ("See what we'd fix"). The site's URL is passed as
  * ?website=…, which Cal prefills into the booking question with identifier

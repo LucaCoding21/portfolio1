@@ -15,7 +15,7 @@
  * and edited by us, so nothing here claims in-house writers.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CAL_URL } from "@/data/projects";
+import { SEO_CAL_URL } from "@/data/projects";
 import { useReducedMotion } from "./StageKit";
 import AiAnswerScene from "./get-scenes/AiAnswerScene";
 import ArticleBlogScene from "./get-scenes/ArticleBlogScene";
@@ -224,7 +224,7 @@ export default function SeoGet() {
             {/* no homework, their worst agency memory (Nov 25 2026 copy pass;
                 the heading already says it's a lot) */}
             <p className={s.lede}>We do all of this for you every month, and you never have to write or edit a thing.</p>
-            <a className={s.cta} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+            <a className={s.cta} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
               Book a free SEO call
               <svg
                 viewBox="0 0 24 24"

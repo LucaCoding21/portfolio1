@@ -49,7 +49,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import HomeFooter from "@/components/HomeFooter";
-import { CAL_URL } from "@/data/projects";
+import { SEO_CAL_URL } from "@/data/projects";
 import FaqList from "./FaqList";
 import ProofShots from "./ProofShots";
 import SeoClosing from "./SeoClosing";
@@ -225,9 +225,13 @@ export default function SeoPage() {
                 business (its name on the left, the shots beside it), the
                 button centred at the foot */}
             <div className={s.resultsHead}>
+              {/* Dec 3 2026, by request: the small "Results" label over the
+                  heading came off, and the heading (William's pick of five)
+                  replaced "Our websites alone got these businesses into the
+                  top 3 on Google.", whose "our websites" and "alone" read as
+                  confusing. It still says the websites did this, not SEO. */}
               <div>
-                <p className={s.resultsLabel}>Results</p>
-                <h2 className={s.h2}>Our websites alone got these businesses into the top 3 on Google.</h2>
+                <h2 className={s.h2}>The websites we built put these businesses in the top 3 on Google.</h2>
               </div>
               <p className={s.resultsLede}>
                 They show up at the top when people nearby search, without paying for ads.
@@ -237,7 +241,7 @@ export default function SeoPage() {
             <ProofShots />
 
             <div className={s.resultsFoot}>
-              <a className={`${s.btn} ${s.btnLight}`} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+              <a className={`${s.btn} ${s.btnLight}`} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
                 Book a free SEO call
               </a>
               <p className={s.asideNote}>Searches checked in November 2026. Ads aren&rsquo;t counted.</p>
@@ -263,7 +267,7 @@ export default function SeoPage() {
               <h2 className={s.faqTitle}>Still have questions?</h2>
               <p className={s.faqLede}>
                 Here are the ones we expect. Or{" "}
-                <a className={s.faqCall} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+                <a className={s.faqCall} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
                   book a free call
                   {/* slides in pointing up and right on hover */}
                   <svg className={s.faqCallArrow} viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>

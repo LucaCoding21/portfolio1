@@ -16,7 +16,7 @@
 
 import Image from "next/image";
 import { Fragment } from "react";
-import { CAL_URL } from "@/data/projects";
+import { SEO_CAL_URL } from "@/data/projects";
 import AiSwap from "./AiSwap";
 import HeroDither from "./hero-dither/HeroDither";
 import s from "./SeoPage.module.css";
@@ -95,7 +95,7 @@ export default function SeoHero() {
               headline instead of adding to the hero's height (Nov 15 2026) */}
           <div className={s.heroSide}>
             <div className={s.heroCtas}>
-              <a className={s.heroBtn} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+              <a className={s.heroBtn} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
                 Book a free SEO call
               </a>
               <a className={s.heroBtnGhost} href="#results">

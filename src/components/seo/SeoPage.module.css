@@ -822,21 +822,16 @@ details[open] > summary .plus {
   padding-bottom: clamp(40px, calc(4 * var(--fit)), 64px);
 }
 
-.resultsLabel {
-  margin: 0 0 12px;
-  color: rgb(255 255 255 / 0.5);
-  font-size: 15px;
-  font-weight: 500;
-}
-
 .resultsHead .h2 {
   max-width: 17em;
   font-size: clamp(28px, calc(2.8 * var(--fit)), 40px);
   line-height: 1.12;
 }
 
+/* level with the heading (it sat 30px down, level with the heading under
+   the "Results" label, until the label came off, Dec 3 2026) */
 .resultsHead .resultsLede {
-  margin: 30px 0 0;
+  margin: 0;
   font-size: 15px;
   line-height: 1.55;
 }

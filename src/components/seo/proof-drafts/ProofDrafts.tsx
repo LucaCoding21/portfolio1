@@ -22,7 +22,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { CAL_URL } from "@/data/projects";
+import { SEO_CAL_URL } from "@/data/projects";
 import { Icon, Marks, ROWS, Turns, Zoom, type Pic, type Shot } from "../ProofShots";
 import p from "../SeoPage.module.css";
 import d from "./ProofDrafts.module.css";
@@ -72,7 +72,7 @@ function Foot() {
   return (
     <div className={d.foot}>
       <p className={d.note}>{NOTE}</p>
-      <a className={p.btn} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+      <a className={p.btn} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
         Book a free SEO call
       </a>
     </div>
@@ -156,7 +156,7 @@ function DraftSticky({ onOpen }: { onOpen: (p: Pic) => void }) {
           <Label />
           <h2 className={d.title}>{TITLE}</h2>
           <p className={d.lede}>{LEDE}</p>
-          <a className={p.btn} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+          <a className={p.btn} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
             Book a free SEO call
           </a>
           <p className={d.note}>{NOTE}</p>

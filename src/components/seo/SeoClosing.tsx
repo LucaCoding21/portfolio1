@@ -15,7 +15,7 @@
  * request.
  */
 
-import { CAL_URL } from "@/data/projects";
+import { SEO_CAL_URL } from "@/data/projects";
 import ClosingReel from "./ClosingReel";
 import s from "./SeoClosing.module.css";
 
@@ -35,7 +35,7 @@ export default function SeoClosing() {
           </p>
           <div className={s.row}>
             {/* the white pill on a dark ground, as in the hero */}
-            <a className={s.btn} href={CAL_URL} target="_blank" rel="noopener noreferrer">
+            <a className={s.btn} href={SEO_CAL_URL} target="_blank" rel="noopener noreferrer">
               Book a free SEO call
               <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden>
                 <path
