@@ -5,7 +5,7 @@ import { join } from "node:path";
 /**
  * The /seo page's share image (Dec 3 2026), William's pick of eight drafts:
  * the hero's dithered lighthouse on the right, its beam up to the top right,
- * and on the left the logo and the guarantee, its "3×" big in the beam's
+ * and on the left the long logo and the guarantee, its "3×" big in the beam's
  * yellow. Drawn by app/seo/opengraph-image.tsx, once at build time.
  *
  * THE GUARANTEE IS IN THE IMAGE. If the guarantee's wording changes (the
@@ -16,7 +16,8 @@ import { join } from "node:path";
  * The lighthouse is a still from the hero's own shaders, rendered on the
  * dev tool /seo-og/capture into assets/seo-og/bg-clean.png (one texel per
  * 3px cell, so the dots stay crisp). The renderer can't read woff2 or webp,
- * so Outfit and the light mark live there too.
+ * so Outfit lives there too, with a light copy of the long logo
+ * (public/cloverfield-logo.png, its letters white, the clover green).
  */
 
 const YELLOW = "#fbe35a";
@@ -32,12 +33,7 @@ const read = (name: string) => readFile(join(process.cwd(), "assets/seo-og", nam
 const png = async (name: string) => `data:image/png;base64,${(await read(name)).toString("base64")}`;
 
 export async function seoOgImage() {
-  const [r500, r600, bg, mark] = await Promise.all([
-    read("outfit-500.woff"),
-    read("outfit-600.woff"),
-    png("bg-clean.png"),
-    png("mark-light.png"),
-  ]);
+  const [r500, bg, logo] = await Promise.all([read("outfit-500.woff"), png("bg-clean.png"), png("logo-light.png")]);
 
   return new ImageResponse(
     <div
@@ -76,13 +72,10 @@ export async function seoOgImage() {
           justifyContent: "space-between",
         }}
       >
-        {/* the mark and the wordmark, as the nav sets them */}
-        <div style={{ display: "flex", alignItems: "center", gap: 14.4 }}>
+        {/* the long logo, its letters white and the clover green */}
+        <div style={{ display: "flex" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mark} width={48} height={48} alt="" />
-          <div style={{ display: "flex", fontSize: 37.2, fontWeight: 600, letterSpacing: -0.72, color: "#fff" }}>
-            cloverfield
-          </div>
+          <img src={logo} width={300} height={47} alt="" />
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div
@@ -113,10 +106,7 @@ export async function seoOgImage() {
     </div>,
     {
       ...SEO_OG_SIZE,
-      fonts: [
-        { name: "Outfit", data: r500, weight: 500, style: "normal" },
-        { name: "Outfit", data: r600, weight: 600, style: "normal" },
-      ],
+      fonts: [{ name: "Outfit", data: r500, weight: 500, style: "normal" }],
     },
   );
 }
