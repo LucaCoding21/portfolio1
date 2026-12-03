@@ -7,7 +7,8 @@ const DESCRIPTION =
 
 // The guarantee in the hero's words (Nov 24 2026; the top 3 in 6 months
 // promise before it). Keep in step with the hero, the solution box, the FAQ's
-// "Can you guarantee results?" and llms.txt.
+// "Can you guarantee results?", llms.txt and the share image, which has the
+// guarantee written into it (lib/seoOg.tsx).
 const SHARE =
   "Get more calls from Google and AI without paying for ads. 3× your SEO investment back in gross profit, or we work for free until you get there.";
 
@@ -17,8 +18,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://cloverfield.studio/seo",
   },
-  // Its own share card text; a page's openGraph replaces the layout's whole,
-  // so the homepage's image is set here too.
+  // The share image is opengraph-image.tsx beside this file (the dithered
+  // lighthouse, Dec 2 2026); X falls back to it too. metadataBase makes its
+  // address absolute on the live domain.
+  metadataBase: new URL("https://cloverfield.studio"),
+  // Its own share card text; a page's openGraph replaces the layout's whole.
   openGraph: {
     title: "Monthly SEO | Cloverfield Studio",
     description: SHARE,
@@ -26,20 +30,11 @@ export const metadata: Metadata = {
     siteName: "Cloverfield Studio",
     locale: "en_CA",
     type: "website",
-    images: [
-      {
-        url: "https://cloverfield.studio/og-image-v2.jpeg",
-        width: 1200,
-        height: 630,
-        alt: "Cloverfield Studio, web design in Surrey, BC",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Monthly SEO | Cloverfield Studio",
     description: SHARE,
-    images: ["https://cloverfield.studio/og-image-v2.jpeg"],
   },
 };
 

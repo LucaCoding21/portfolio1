@@ -79,6 +79,8 @@ export default function SeoHero() {
               />
             </svg>
             <span>
+              {/* the guarantee: the share image has it too (lib/seoOg.tsx),
+                  so change both together */}
               3× your SEO investment back in gross profit, or we work for free until you get there.{" "}
               {/* Nov 25 2026: a quiet link down to the guarantee section, so
                   owners who doubt it can read how it works; its clicks are
