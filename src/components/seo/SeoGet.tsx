@@ -14,7 +14,7 @@
  * answers are worked on, never promised; monthly content is drafted with AI
  * and edited by us, so nothing here claims in-house writers.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CAL_URL } from "@/data/projects";
 import { useReducedMotion } from "./StageKit";
 import AiAnswerScene from "./get-scenes/AiAnswerScene";
@@ -131,54 +131,30 @@ const ITEMS: { title: string; text: string; Scene: (p: SceneProps) => React.Reac
   },
 ];
 
-// play in view, not on hover, on touch screens and wherever the row is the
-// phone and tablet layout (900px and under), so a narrow window or a phone
-// that reports hover still plays them while scrolling (Nov 23 2026)
-const touchQuery = "(hover: none), (max-width: 900px)";
-function useTouch() {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(touchQuery);
-      m.addEventListener("change", cb);
-      return () => m.removeEventListener("change", cb);
-    },
-    () => window.matchMedia(touchQuery).matches,
-    () => false,
-  );
-}
-
 /**
- * One card. Hovering it uncovers its scene from below in the empty space
- * between the icon and the words, so the title and line stay on white and
- * readable; on touch screens the scene opens and plays while most of the
- * card is in view, as the problem cards' scenes do on phones.
+ * One card. Its scene sits in the empty space between the icon and the
+ * words, so the title and line stay on white and readable. Since Dec 2 2026
+ * (by request: "make these visible by default without having to hover") the
+ * scene is always shown, at every size, and plays while half the card is in
+ * view, as it already did on phones; it was uncovered on hover on desktop.
+ * Cards scrolled off the row's edge are clipped by it, so they don't play.
  */
 function Card({ it }: { it: (typeof ITEMS)[number] }) {
   const ref = useRef<HTMLLIElement>(null);
-  const [on, setOn] = useState(false);
   const [inView, setInView] = useState(false);
-  const touch = useTouch();
   const still = useReducedMotion();
-  const shown = touch ? inView : on;
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !touch) return;
+    if (!el) return;
     const io = new IntersectionObserver(([e]) => setInView(e?.isIntersecting ?? false), { threshold: 0.5 });
     io.observe(el);
     return () => io.disconnect();
-  }, [touch]);
+  }, []);
 
   const { Scene } = it;
   return (
-    <li
-      ref={ref}
-      className={s.card}
-      data-on={shown || undefined}
-      onMouseEnter={() => setOn(true)}
-      onMouseLeave={() => setOn(false)}
-      onClick={() => setOn((v) => !v)}
-    >
+    <li ref={ref} className={s.card}>
       <span className={s.iconWrap} aria-hidden>
         <svg
           viewBox="0 0 24 24"
@@ -192,8 +168,7 @@ function Card({ it }: { it: (typeof ITEMS)[number] }) {
         </svg>
       </span>
       <div className={s.pic} aria-hidden>
-        {/* on desktop the scene starts as the reveal (0.6s) lands */}
-        <Scene playing={shown} still={still} lead={touch ? 0 : 450} />
+        <Scene playing={inView} still={still} />
       </div>
       <div>
         <h3 className={s.cardTitle}>{it.title}</h3>
