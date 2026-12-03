@@ -119,10 +119,11 @@ const IconMessageDots = (p: IconProps) => (
 
 const MAIN = [
   { label: "Work", href: "/work", Icon: IconCloud },
-  { label: "Approach", href: "/#how-we-do-it", Icon: IconFileLines },
-  { label: "About", href: "/#about", Icon: IconUser },
-  // out of the nav Nov 15 to Nov 24 2026; see NAV_ITEMS
+  // out of the nav Nov 15 to Nov 24 2026; second since Dec 3 2026, swapped
+  // with Approach by request; see NAV_ITEMS
   { label: "SEO", href: "/seo", Icon: IconSearch },
+  { label: "About", href: "/#about", Icon: IconUser },
+  { label: "Approach", href: "/#how-we-do-it", Icon: IconFileLines },
 ];
 
 type Geom = { side: number; bottom: number };

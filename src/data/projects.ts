@@ -324,11 +324,12 @@ export const REVIEW_CAL_URL = "https://cal.com/cloverfield/website-review";
 
 /** Sight came out of the nav on Nov 9 2026 for now (its page stays up);
     the monthly SEO page took its place, came out too on Nov 15 2026 while it
-    wasn't ready, and came back on Nov 24 2026. Its line in MobileDock's MAIN
-    goes with it. */
+    wasn't ready, and came back on Nov 24 2026. Since Dec 3 2026 it's second,
+    swapped with Approach by request. Its line in MobileDock's MAIN goes with
+    it. */
 export const NAV_ITEMS = [
   { label: "Work", href: "/work" },
-  { label: "Approach", href: "/#how-we-do-it" },
-  { label: "About", href: "/#about" },
   { label: "SEO", href: "/seo" },
+  { label: "About", href: "/#about" },
+  { label: "Approach", href: "/#how-we-do-it" },
 ];
