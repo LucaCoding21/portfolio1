@@ -150,15 +150,19 @@ details[open] > summary .plus {
   min-height: max(520px, calc(var(--svh, 1svh) * 100 - 2 * clamp(8px, 1vw, 16px)));
   overflow: hidden;
   border-radius: clamp(14px, 1.4vw, 22px);
-  background: #1a1613;
+  /* the dither's ink, so the card looks the same before the canvas draws */
+  background: #0e0d0b;
   isolation: isolate;
 }
 
-.heroImage {
+/* the dither canvas's box (HeroDither), behind the shade. On phones the copy
+   sits over the lower half, so the shade there runs darker over the white
+   dither than it did over the photo. */
+.heroDither {
+  position: absolute;
+  inset: 0;
   z-index: -2;
-  object-fit: cover;
-  object-position: 50% 62%;
-  transform: scaleX(-1); /* flipped horizontally */
+  overflow: hidden;
 }
 
 /* dark on the left fading out by two thirds across, and along the foot */
@@ -170,6 +174,13 @@ details[open] > summary .plus {
     linear-gradient(90deg, rgb(17 15 13 / 0.7) 0%, rgb(17 15 13 / 0.15) 65%),
     linear-gradient(180deg, transparent 45%, rgb(17 15 13 / 0.7) 100%);
 }
+
+@media (max-width: 760px) {
+  .heroShade {
+    background: linear-gradient(180deg, transparent 32%, rgb(14 13 11 / 0.86) 62%);
+  }
+}
+
 
 .heroCopy {
   display: grid;
@@ -518,27 +529,18 @@ details[open] > summary .plus {
   }
 }
 
-/* ---- hero entrance (Nov 25 2026, by request) ----
-   William asked for an entrance like the homepage's words and the /work
-   load-in (he had turned down a plain fade-up on Nov 13), and picked "open"
-   from three drafts (the others: the words focusing in over a blurred photo,
-   and the homepage's word drop). The photo card opens out from the middle,
-   the photo settling as it does, then each headline word comes into focus in
-   turn while the headline settles up, and the sub-line, promise and buttons
-   follow. It starts the moment the copy shows (the :has() on the marker, see
-   .heroCopy above), so a slow phone still sees all of it, and browsers
-   without :has() just show the hero. Transforms, opacity and blur only:
-   nothing moves in the layout, the words stay plain inline text (so the
-   line breaks are the browser's own), and the photo is drawn from the first
-   frame, so Lighthouse still times the largest paint from it (text starts
-   at 1% rather than 0 for the same reason). */
+/* ---- hero entrance (Nov 25 2026, by request; Dec 2 2026) ----
+   The headline's words come into focus in turn while the headline settles
+   up, then the sub-line, promise and buttons follow (from William's pick on
+   Nov 25 2026, "open"). The card itself no longer opens out from the middle:
+   since Dec 2 2026 the dithered lighthouse arrives with its own intro
+   (HeroDither). It starts the moment the copy shows (the :has() on the
+   marker, see .heroCopy above), so a slow phone still sees all of it, and
+   browsers without :has() just show the hero. Transforms, opacity and blur
+   only: nothing moves in the layout, the words stay plain inline text (so the
+   line breaks are the browser's own), and text starts at 1% rather than 0 so
+   Lighthouse times the largest paint (the headline) from the first frame. */
 @media (prefers-reduced-motion: no-preference) {
-  .heroCard:has([data-hero-done]) {
-    animation: seo-open 1.2s cubic-bezier(0.76, 0, 0.24, 1) both;
-  }
-  .heroCard:has([data-hero-done]) .heroImage {
-    animation: seo-open-photo 1.6s cubic-bezier(0.76, 0, 0.24, 1) both;
-  }
   .heroCopy:has(> [data-hero-done]) .w {
     animation: seo-focus 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(0.75s + var(--i, 0) * 0.055s);
@@ -557,18 +559,8 @@ details[open] > summary .plus {
   }
 }
 
-@keyframes seo-open {
-  from {
-    transform: scale(0.78);
-  }
-}
 
-/* the photo keeps its flip (scaleX(-1)) all the way */
-@keyframes seo-open-photo {
-  from {
-    transform: scaleX(-1) scale(1.3);
-  }
-}
+
 
 @keyframes seo-focus {
   from {

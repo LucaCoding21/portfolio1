@@ -1,0 +1,14 @@
+/* The dither canvas, scaled up with crisp pixels, fading in once drawn (as
+   nautilus.co's does) */
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  opacity: 0;
+  image-rendering: pixelated;
+}
+
+.shown {
+  opacity: 1;
+}

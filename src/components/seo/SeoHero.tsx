@@ -1,13 +1,15 @@
 /**
- * The SEO page's hero (Nov 13 2026): photo 3 of William's picks (a
- * woodworker in his shop, flipped in CSS) in one card under the nav. The
+ * The SEO page's hero (Nov 13 2026): one card under the nav. Its photo (a
+ * woodworker in his shop) gave way on Dec 2 2026, by request, to a dithered
+ * lighthouse drawn live in WebGL (hero-dither/HeroDither). The
  * headline, sub-line and promise sit top left; "Book a free SEO call" and
  * the trust line bottom right. William
  * chose this (layout 5) and its overlay (2) from six of each.
  *
  * Entrance (Nov 25 2026, by request, after the homepage's words and the
- * /work load-in): the card opens out from the middle, then the headline's
- * words come into focus in turn. Pure CSS, starting the moment the copy shows
+ * /work load-in): the headline's words come into focus in turn (the card
+ * opening out from the middle came out on Dec 2 2026, when the lighthouse
+ * brought its own intro). Pure CSS, starting the moment the copy shows
  * (see "hero entrance" in the stylesheet). The words are plain inline spans,
  * numbered for the stagger, so the line breaks stay the browser's own.
  */
@@ -16,6 +18,7 @@ import Image from "next/image";
 import { Fragment } from "react";
 import { CAL_URL } from "@/data/projects";
 import AiSwap from "./AiSwap";
+import HeroDither from "./hero-dither/HeroDither";
 import s from "./SeoPage.module.css";
 
 /** each word in its own span, numbered from `from` for the entrance's stagger */
@@ -42,17 +45,9 @@ export default function SeoHero() {
   return (
     <section className={s.hero} data-section="hero">
       <div className={s.heroCard}>
-        <Image
-          src="/seo/hero.webp"
-          alt=""
-          fill
-          priority
-          // the page's largest paint on phones: fetched ahead of everything else
-          fetchPriority="high"
-          sizes="100vw"
-          className={s.heroImage}
-          style={{ objectPosition: "50% 45%" }}
-        />
+        {/* Dec 2 2026: the dithered lighthouse, in place of the woodworker
+            photo; it brings its own intro ("develop") */}
+        <HeroDither className={s.heroDither} />
         <div className={s.heroShade} aria-hidden />
 
         <div className={s.heroCopy}>
