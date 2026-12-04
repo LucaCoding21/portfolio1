@@ -1,7 +1,8 @@
 import { cache } from "react";
 import type { DocumentData } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebaseAdmin";
-import { ga4MonthSoFar } from "@/lib/ga4";
+import { ga4ByMonth } from "@/lib/ga4";
+import { endpointMonthlyCounts } from "@/lib/posthogEndpoint";
 import { shiftMonth } from "@/lib/seoReportShared";
 import type { MetricKind, ReportKeyword, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
@@ -101,39 +102,52 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
       const x = m.data();
       return { month: str(x.month) || m.id, values: numMap(x.values), ranks: numMap(x.ranks) };
     })
-    .filter((m) => /^\d{4}-\d{2}$/.test(m.month) && (!baseMonth || m.month >= baseMonth))
-    .sort((a, b) => (a.month < b.month ? 1 : -1));
+    .filter((m) => /^\d{4}-\d{2}$/.test(m.month) && (!baseMonth || m.month >= baseMonth));
 
   const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" })
     .format(new Date())
     .slice(0, 7);
 
-  // This month so far, until its numbers are saved: visitors, visitors from
-  // Google and website phone taps live from GA4 (an hour old at most),
-  // inquiries from the weekly count (Command Center's seo-weekly script).
+  // Every month from the start on comes straight from the APIs: visitors,
+  // visitors from Google and website phone taps from GA4, inquiries from a
+  // PostHog endpoint. Nothing is saved or counted by hand; a month someone did
+  // save in Command Center wins. The current month is "so far".
   let soFar: ReportView["soFar"] = null;
-  const thisMonthSaved = months.some((m) => m.month === thisMonth && Object.keys(m.values).length > 0);
-  if (!thisMonthSaved && (!baseMonth || thisMonth > baseMonth)) {
-    const sources: Record<string, string> = {};
-    const raw = d.live_sources && typeof d.live_sources === "object" ? (d.live_sources as Record<string, unknown>) : {};
-    for (const m of metrics) {
-      const s = raw[m.id];
-      if (s === "visitors" || s === "google_visitors" || s === "phone_clicks" || s === "inquiries") sources[m.id] = s;
-    }
-    const weekly = d.so_far && typeof d.so_far === "object" && str(d.so_far.month) === thisMonth ? d.so_far : null;
-    const weeklyNum = (k: string) => (typeof weekly?.[k] === "number" && Number.isFinite(weekly[k]) ? (weekly[k] as number) : null);
-    const propertyId = /^\d+$/.test(str(d.ga4_property_id)) ? str(d.ga4_property_id) : null;
-    const ga4 =
-      propertyId && Object.values(sources).some((s) => s !== "inquiries") ? await ga4MonthSoFar(propertyId, thisMonth) : null;
-    const values: Record<string, number> = {};
-    for (const [id, source] of Object.entries(sources)) {
-      if (source === "visitors" && ga4) values[id] = ga4.visitors;
-      if (source === "google_visitors" && ga4) values[id] = ga4.googleVisitors;
-      if (source === "phone_clicks" && ga4) values[id] = ga4.phoneTaps;
-      if (source === "inquiries" && weeklyNum("inquiries") != null) values[id] = weeklyNum("inquiries")!;
-    }
-    if (Object.keys(values).length > 0) soFar = { month: thisMonth, values };
+  const sources: Record<string, string> = {};
+  const raw = d.live_sources && typeof d.live_sources === "object" ? (d.live_sources as Record<string, unknown>) : {};
+  for (const m of metrics) {
+    const s = raw[m.id];
+    if (s === "visitors" || s === "google_visitors" || s === "phone_clicks" || s === "inquiries") sources[m.id] = s;
   }
+  const liveFrom = startedMonth && startedMonth <= thisMonth ? startedMonth : null;
+  if (liveFrom && Object.keys(sources).length > 0) {
+    const propertyId = /^\d+$/.test(str(d.ga4_property_id)) ? str(d.ga4_property_id) : null;
+    const ph = d.posthog_inquiries && typeof d.posthog_inquiries === "object" ? (d.posthog_inquiries as DocumentData) : null;
+    const phRef =
+      ph && /^\d+$/.test(str(ph.project_id)) && str(ph.endpoint)
+        ? { projectId: str(ph.project_id), name: str(ph.endpoint), version: typeof ph.version === "number" ? ph.version : null }
+        : null;
+    const kinds = Object.values(sources);
+    const [ga4, inquiries] = await Promise.all([
+      propertyId && kinds.some((s) => s !== "inquiries") ? ga4ByMonth(propertyId, liveFrom) : null,
+      phRef && kinds.includes("inquiries") ? endpointMonthlyCounts(phRef) : null,
+    ]);
+    for (let month = liveFrom; month <= thisMonth; month = shiftMonth(month, -1)) {
+      if (months.some((m) => m.month === month && Object.keys(m.values).length > 0)) continue;
+      const g = ga4?.[month];
+      const values: Record<string, number> = {};
+      for (const [id, source] of Object.entries(sources)) {
+        if (source === "visitors" && ga4) values[id] = g?.visitors ?? 0;
+        if (source === "google_visitors" && ga4) values[id] = g?.googleVisitors ?? 0;
+        if (source === "phone_clicks" && ga4) values[id] = g?.phoneTaps ?? 0;
+        if (source === "inquiries" && inquiries) values[id] = inquiries[month] ?? 0;
+      }
+      if (Object.keys(values).length === 0) continue;
+      if (month === thisMonth) soFar = { month, values };
+      else months.push({ month, values, ranks: {} });
+    }
+  }
+  months.sort((a, b) => (a.month < b.month ? 1 : -1));
 
   const set = new Set<string>();
   for (const m of months) if (Object.keys(m.values).length || Object.keys(m.ranks).length) set.add(m.month);

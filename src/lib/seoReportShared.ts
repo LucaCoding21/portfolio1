@@ -56,7 +56,7 @@ export interface ReportView {
   /**
    * This month so far, until its numbers are saved: metric id -> value.
    * Visitors, visitors from Google and phone taps are live from GA4; inquiries
-   * come from the weekly count.
+   * from a PostHog endpoint (lead_sent per month).
    */
   soFar: { month: string; values: Record<string, number> } | null;
 }

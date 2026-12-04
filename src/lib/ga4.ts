@@ -24,7 +24,7 @@ export interface Ga4Numbers {
 }
 
 const HOUR = 60 * 60 * 1000;
-const cache = new Map<string, { at: number; value: Ga4Numbers }>();
+const cache = new Map<string, { at: number; value: Record<string, Ga4Numbers> }>();
 let token: { value: string; expires: number } | null = null;
 
 /** An OAuth token for the service account, from a signed JWT (RFC 7523). */
@@ -57,15 +57,23 @@ async function accessToken(): Promise<string> {
   return token.value;
 }
 
-type BatchResponse = { reports?: { rows?: { metricValues?: { value?: string }[] }[] }[] };
+type Row = { dimensionValues?: { value?: string }[]; metricValues?: { value?: string }[] };
+type BatchResponse = { reports?: { rows?: Row[] }[] };
 
-/** Visitors, visitors from Google and phone taps from the first of `month` (YYYY-MM) until today. */
-export async function ga4MonthSoFar(propertyId: string, month: string): Promise<Ga4Numbers | null> {
-  const key = `${propertyId}:${month}`;
+/**
+ * Visitors, visitors from Google and phone taps for every month from
+ * `fromMonth` (YYYY-MM) until today, keyed "YYYY-MM". The current month is
+ * so far. A month with no visits is left out (read it as 0).
+ */
+export async function ga4ByMonth(propertyId: string, fromMonth: string): Promise<Record<string, Ga4Numbers> | null> {
+  const key = `${propertyId}:${fromMonth}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < HOUR) return hit.value;
   try {
-    const dateRanges = [{ startDate: `${month}-01`, endDate: "today" }];
+    const base = {
+      dateRanges: [{ startDate: `${fromMonth}-01`, endDate: "today" }],
+      dimensions: [{ name: "yearMonth" }],
+    };
     const res = await fetch(
       `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(propertyId)}:batchRunReports`,
       {
@@ -73,18 +81,18 @@ export async function ga4MonthSoFar(propertyId: string, month: string): Promise<
         headers: { authorization: `Bearer ${await accessToken()}`, "content-type": "application/json" },
         body: JSON.stringify({
           requests: [
-            { dateRanges, metrics: [{ name: "totalUsers" }] },
+            { ...base, metrics: [{ name: "totalUsers" }] },
             {
-              dateRanges,
-              metrics: [{ name: "eventCount" }],
-              dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { value: "phone_click" } } },
-            },
-            {
-              dateRanges,
+              ...base,
               metrics: [{ name: "totalUsers" }],
               dimensionFilter: {
                 filter: { fieldName: "sessionSourceMedium", stringFilter: { value: "google / organic" } },
               },
+            },
+            {
+              ...base,
+              metrics: [{ name: "eventCount" }],
+              dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { value: "phone_click" } } },
             },
           ],
         }),
@@ -94,8 +102,17 @@ export async function ga4MonthSoFar(propertyId: string, month: string): Promise<
     );
     if (!res.ok) throw new Error(`GA4 ${res.status}`);
     const data = (await res.json()) as BatchResponse;
-    const value = (i: number) => Number(data.reports?.[i]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
-    const out = { visitors: value(0), phoneTaps: value(1), googleVisitors: value(2) };
+    const out: Record<string, Ga4Numbers> = {};
+    const fields = ["visitors", "googleVisitors", "phoneTaps"] as const;
+    data.reports?.forEach((report, i) => {
+      for (const row of report.rows ?? []) {
+        const ym = row.dimensionValues?.[0]?.value ?? ""; // "202612"
+        if (!/^\d{6}$/.test(ym)) continue;
+        const month = `${ym.slice(0, 4)}-${ym.slice(4)}`;
+        out[month] ??= { visitors: 0, googleVisitors: 0, phoneTaps: 0 };
+        out[month][fields[i]!] = Number(row.metricValues?.[0]?.value ?? 0);
+      }
+    });
     cache.set(key, { at: Date.now(), value: out });
     return out;
   } catch (err) {
