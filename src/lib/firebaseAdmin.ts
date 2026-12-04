@@ -14,7 +14,7 @@ import path from "node:path";
  *   FIREBASE_SERVICE_ACCOUNT_JSON  the key file's contents (Vercel)
  *   FIREBASE_SERVICE_ACCOUNT_PATH  a path to the key file (local)
  */
-function loadServiceAccount() {
+export function loadServiceAccount() {
   const inline = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (inline) return JSON.parse(inline);
   const rel = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;

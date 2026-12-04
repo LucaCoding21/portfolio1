@@ -100,6 +100,8 @@ export default function SeoReport({ report }: { report: ReportView }) {
       ? newest
       : null;
   const ghost = counting && (chart.length === 0 || counting > chart[chart.length - 1]!.month) ? counting : null;
+  // Its number so far, if there is one (live visitors, weekly inquiries).
+  const ghostSoFar = ghost && first && report.soFar?.month === ghost ? report.soFar.values[first.id] : undefined;
   const cols = chart.length + (ghost ? 1 : 0);
 
   // Positions: the newest check on or before this month, and the first ever.
@@ -188,18 +190,19 @@ export default function SeoReport({ report }: { report: ReportView }) {
                 ) : month === counting ? (
                   <div className={s.tiles}>
                     {report.metrics.map((m) => {
-                      const earlier = report.months.find((x) => x.month < month && x.values[m.id] != null) ?? null;
+                      const now = report.soFar?.month === month ? report.soFar.values[m.id] : undefined;
                       return (
                         <div key={m.id} className={s.tile}>
                           <span className={s.tLabel}>{m.label}</span>
-                          <span className={s.tCounting}>
-                            <i aria-hidden />
-                            Counting
-                          </span>
-                          {earlier && (
-                            <span className={s.tFlat}>
-                              {earlier.month === baseMonth ? "Started at" : "Was"} {formatMetric(earlier.values[m.id]!, m.kind)} in{" "}
-                              {monthName(earlier.month)}
+                          {now != null ? (
+                            <>
+                              <b className={s.tValue}>{formatMetric(now, m.kind)}</b>
+                              <span className={s.tFlat}>So far</span>
+                            </>
+                          ) : (
+                            <span className={s.tCounting}>
+                              <i aria-hidden />
+                              Counting
                             </span>
                           )}
                         </div>
@@ -238,11 +241,17 @@ export default function SeoReport({ report }: { report: ReportView }) {
                         type="button"
                         className={`${s.col} ${s.colGhost}`}
                         aria-pressed={ghost === month}
-                        aria-label={`${monthLabel(ghost)}: counting`}
+                        aria-label={
+                          ghostSoFar != null
+                            ? `${monthLabel(ghost)}: ${formatMetric(ghostSoFar, first.kind)} so far`
+                            : `${monthLabel(ghost)}: counting`
+                        }
                         onClick={() => setMonth(ghost)}
                         style={{ "--i": chart.length } as React.CSSProperties}
                       >
-                        <span className={s.colValue}>Counting</span>
+                        <span className={s.colValue}>
+                          {ghostSoFar != null ? `${formatMetric(ghostSoFar, first.kind)} so far` : "Counting"}
+                        </span>
                         <span className={s.colTrack}>
                           <span className={s.colBar} />
                         </span>

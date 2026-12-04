@@ -53,6 +53,12 @@ export interface ReportView {
   fresh: boolean;
   /** The client's referral gift page (/g/<token>), when the report is linked to one. */
   giftLink: string | null;
+  /**
+   * This month so far, until its numbers are saved: metric id -> value.
+   * Visitors and phone taps are live from GA4; inquiries and Google profile
+   * calls come from the weekly count.
+   */
+  soFar: { month: string; values: Record<string, number> } | null;
 }
 
 // ---- The month math, as Command Center's lib/seo-reports.ts does it ----

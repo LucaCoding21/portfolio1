@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { DocumentData } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebaseAdmin";
+import { ga4MonthSoFar } from "@/lib/ga4";
 import { shiftMonth } from "@/lib/seoReportShared";
 import type { MetricKind, ReportKeyword, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
@@ -103,13 +104,41 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     .filter((m) => /^\d{4}-\d{2}$/.test(m.month) && (!baseMonth || m.month >= baseMonth))
     .sort((a, b) => (a.month < b.month ? 1 : -1));
 
-  const set = new Set<string>();
-  for (const m of months) if (Object.keys(m.values).length || Object.keys(m.ranks).length) set.add(m.month);
-  for (const w of work) if (w.status === "done") set.add(w.date.slice(0, 7));
-  const monthList = [...set].sort().reverse();
   const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" })
     .format(new Date())
     .slice(0, 7);
+
+  // This month so far, until its numbers are saved: visitors and website phone
+  // taps live from GA4 (an hour old at most), inquiries and Google Business
+  // Profile calls from the weekly count (Command Center's seo-weekly script).
+  let soFar: ReportView["soFar"] = null;
+  const thisMonthSaved = months.some((m) => m.month === thisMonth && Object.keys(m.values).length > 0);
+  if (!thisMonthSaved && (!baseMonth || thisMonth > baseMonth)) {
+    const sources: Record<string, string> = {};
+    const raw = d.live_sources && typeof d.live_sources === "object" ? (d.live_sources as Record<string, unknown>) : {};
+    for (const m of metrics) {
+      const s = raw[m.id];
+      if (s === "visitors" || s === "phone_clicks" || s === "inquiries") sources[m.id] = s;
+    }
+    const weekly = d.so_far && typeof d.so_far === "object" && str(d.so_far.month) === thisMonth ? d.so_far : null;
+    const weeklyNum = (k: string) => (typeof weekly?.[k] === "number" && Number.isFinite(weekly[k]) ? (weekly[k] as number) : null);
+    const propertyId = /^\d+$/.test(str(d.ga4_property_id)) ? str(d.ga4_property_id) : null;
+    const ga4 =
+      propertyId && Object.values(sources).some((s) => s !== "inquiries") ? await ga4MonthSoFar(propertyId, thisMonth) : null;
+    const values: Record<string, number> = {};
+    for (const [id, source] of Object.entries(sources)) {
+      if (source === "visitors" && ga4) values[id] = ga4.visitors;
+      if (source === "phone_clicks" && ga4) values[id] = ga4.phoneTaps + (weeklyNum("gbp_calls") ?? 0);
+      if (source === "inquiries" && weeklyNum("inquiries") != null) values[id] = weeklyNum("inquiries")!;
+    }
+    if (Object.keys(values).length > 0) soFar = { month: thisMonth, values };
+  }
+
+  const set = new Set<string>();
+  for (const m of months) if (Object.keys(m.values).length || Object.keys(m.ranks).length) set.add(m.month);
+  for (const w of work) if (w.status === "done") set.add(w.date.slice(0, 7));
+  if (soFar) set.add(soFar.month);
+  const monthList = [...set].sort().reverse();
 
   const updatedAt = toDate(d.updated_at) ?? toDate(d.created_at) ?? new Date();
 
@@ -136,6 +165,7 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     defaultMonth: monthList[0] ?? thisMonth,
     fresh: Date.now() - updatedAt.getTime() < 14 * 86_400_000,
     giftLink,
+    soFar,
   };
 });
 
