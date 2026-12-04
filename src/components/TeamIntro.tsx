@@ -104,11 +104,13 @@ export default function TeamIntro() {
             Most people meet your business online first.
           </h2>
 
+          {/* Dec 4 2026, by request: short, who we are and what we do, with
+              no town names (the footer, the hero's wins line and the schema
+              still say Surrey, BC). */}
           <p className={s.body} data-rise>
-            We make your business look as established online as it is in real
-            life, whether you&rsquo;re in Surrey, BC or anywhere in the Lower
-            Mainland. Then we make it easier for the right customers to understand
-            why you&rsquo;re worth choosing.
+            We&rsquo;re William and Irish, a designer and a developer. We make
+            your business look as established as it is, and bring in more of
+            the work you want.
           </p>
 
           <dl className={s.stats} data-rise>

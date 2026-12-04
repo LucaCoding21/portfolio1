@@ -380,7 +380,10 @@ export default function HomeHero({ ready }: { ready: boolean }) {
           ))}
         </h1>
         <p className={`${s.bodyMd} ${s.sub}`}>
-          Our work has generated more than 3,000 inquiries for local businesses.
+          {/* "for businesses", not "for local businesses" (Dec 4 2026, by request:
+              the studio is moving from local, Surrey, BC clients to businesses
+              in general) */}
+          Our work has generated more than 3,000 inquiries for businesses.
           {/* The break is hidden on phones, so the sentences need a real space between them. */}
           <br />{" "}
           We design every site to make you more money.

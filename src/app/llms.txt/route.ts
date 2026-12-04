@@ -21,7 +21,7 @@ const INTRO = `# Cloverfield Studio
 
 > Cloverfield Studio is a two-person web design and development studio in Surrey, British Columbia, Canada: a designer and a developer. We make websites that bring in customers, mostly for local businesses across the Lower Mainland (Surrey, Vancouver, Burnaby, Langley, Richmond), plus a few clients in the US.
 
-Most people meet a business online first. We make a business look as established online as it is in real life, then make it easier for the right customers to understand why it's worth choosing.
+Most people meet a business online first. We make a business look as established as it is, and bring in more of the work the owner wants.
 
 How we work:
 
