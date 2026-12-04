@@ -23,6 +23,7 @@ import {
   monthLabel,
   monthName,
   monthShort,
+  shiftMonth,
   type ReportView,
   type ReportWork,
 } from "@/lib/seoReportShared";
@@ -88,6 +89,18 @@ export default function SeoReport({ report }: { report: ReportView }) {
   const max = Math.max(1, ...chart.map((c) => c.value));
   const sel = chart.find((c) => c.month === month);
   const firstPoint = chart[0];
+
+  // The starting point: the month before the SEO work started (Dec 2026).
+  const baseMonth = report.startedMonth ? shiftMonth(report.startedMonth, 1) : null;
+  // The newest month while its numbers aren't in: shown as being counted, with
+  // a waiting bar on the chart, rather than as an empty month.
+  const newest = report.monthList[0] ?? null;
+  const counting =
+    first && newest && !report.months.some((m) => m.month === newest && report.metrics.some((x) => m.values[x.id] != null))
+      ? newest
+      : null;
+  const ghost = counting && (chart.length === 0 || counting > chart[chart.length - 1]!.month) ? counting : null;
+  const cols = chart.length + (ghost ? 1 : 0);
 
   // Positions: the newest check on or before this month, and the first ever.
   const ranks = report.keywords
@@ -166,22 +179,43 @@ export default function SeoReport({ report }: { report: ReportView }) {
                               Was {formatMetric(earlier.values[m.id]!, m.kind)} in {monthName(earlier.month)}
                             </span>
                           ) : (
-                            <span className={s.tFlat}>First month we counted</span>
+                            <span className={s.tFlat}>{month === baseMonth ? "Your starting point" : "First month we counted"}</span>
                           )}
                         </div>
                       );
                     })}
                   </div>
-                ) : (
-                  <p className={s.soft}>
-                    {monthName(month)}&rsquo;s numbers come in at the start of {monthName(shiftKey(month))}.
-                  </p>
-                ))}
+                ) : month === counting ? (
+                  <div className={s.tiles}>
+                    {report.metrics.map((m) => {
+                      const earlier = report.months.find((x) => x.month < month && x.values[m.id] != null) ?? null;
+                      return (
+                        <div key={m.id} className={s.tile}>
+                          <span className={s.tLabel}>{m.label}</span>
+                          <span className={s.tCounting}>
+                            <i aria-hidden />
+                            Counting
+                          </span>
+                          {earlier && (
+                            <span className={s.tFlat}>
+                              {earlier.month === baseMonth ? "Started at" : "Was"} {formatMetric(earlier.values[m.id]!, m.kind)} in{" "}
+                              {monthName(earlier.month)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null)}
 
-              {first && chart.length > 1 && (
+              {first && (chart.length > 1 || (chart.length > 0 && ghost)) && (
                 <section className={s.block}>
                   <h2 className={s.head}>{first.label} by month</h2>
-                  <div className={s.chart} style={{ "--n": chart.length } as React.CSSProperties}>
+                  <div
+                    className={s.chart}
+                    data-few={cols < 6 || undefined}
+                    style={{ "--n": cols } as React.CSSProperties}
+                  >
                     {chart.map((c, i) => (
                       <button
                         key={c.month}
@@ -199,6 +233,22 @@ export default function SeoReport({ report }: { report: ReportView }) {
                         <span className={s.colMonth}>{monthShort(c.month)}</span>
                       </button>
                     ))}
+                    {ghost && (
+                      <button
+                        type="button"
+                        className={`${s.col} ${s.colGhost}`}
+                        aria-pressed={ghost === month}
+                        aria-label={`${monthLabel(ghost)}: counting`}
+                        onClick={() => setMonth(ghost)}
+                        style={{ "--i": chart.length } as React.CSSProperties}
+                      >
+                        <span className={s.colValue}>Counting</span>
+                        <span className={s.colTrack}>
+                          <span className={s.colBar} />
+                        </span>
+                        <span className={s.colMonth}>{monthShort(ghost)}</span>
+                      </button>
+                    )}
                   </div>
                   {sel && firstPoint && firstPoint.month !== sel.month && sel.value > firstPoint.value && (
                     <p className={s.chartNote}>
@@ -250,21 +300,24 @@ export default function SeoReport({ report }: { report: ReportView }) {
                 </section>
               )}
 
-              <section className={s.block}>
-                <h2 className={s.head}>
-                  What we did in {monthName(month)}
-                  {done.length > 0 && <span className={s.count}>{done.length}</span>}
-                </h2>
-                {done.length > 0 ? (
-                  <ul className={s.checks}>
-                    {done.map((w) => (
-                      <WorkLine key={w.id} w={w} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={s.sub}>Nothing logged for {monthName(month)} yet.</p>
-                )}
-              </section>
+              {/* The starting point is from before we began, so no work for it. */}
+              {!(month === baseMonth && done.length === 0) && (
+                <section className={s.block}>
+                  <h2 className={s.head}>
+                    What we did in {monthName(month)}
+                    {done.length > 0 && <span className={s.count}>{done.length}</span>}
+                  </h2>
+                  {done.length > 0 ? (
+                    <ul className={s.checks}>
+                      {done.map((w) => (
+                        <WorkLine key={w.id} w={w} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className={s.sub}>Nothing logged for {monthName(month)} yet.</p>
+                  )}
+                </section>
+              )}
 
               {(doing.length > 0 || next.length > 0) && (
                 <section className={s.block}>
@@ -331,12 +384,6 @@ export default function SeoReport({ report }: { report: ReportView }) {
       </main>
     </div>
   );
-}
-
-/** The month after a YYYY-MM key. */
-function shiftKey(key: string): string {
-  const [y, m] = key.split("-").map(Number) as [number, number];
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
 function WorkLine({ w }: { w: ReportWork }) {

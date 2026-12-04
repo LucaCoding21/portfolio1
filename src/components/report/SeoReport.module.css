@@ -247,6 +247,26 @@
   flex: none;
 }
 
+/* a month still being counted (Dec 2026): the working-on dot in place of the
+   number, at the number's height so the tiles line up */
+.tCounting {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: clamp(32px, 3.3vw, 42px);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.tCounting i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 0 0 rgb(233 217 92 / 0.7);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
 .soft {
   margin: 16px 0 0;
   padding: 12px 16px;
@@ -360,6 +380,30 @@
 .col[aria-pressed="true"] .colMonth {
   color: var(--ink);
   font-weight: 600;
+}
+
+/* a few months only (the first months of a report): bars keep a bar's width
+   instead of stretching across the sheet */
+.chart[data-few] {
+  grid-template-columns: repeat(var(--n), minmax(0, 96px));
+}
+
+/* the month being counted: an empty dashed bar waiting for its number */
+.colGhost .colBar {
+  box-sizing: border-box;
+  height: 100%;
+  border: 1.5px dashed #d8cd7a;
+  background: none;
+  opacity: 0.75;
+}
+
+.colGhost[aria-pressed="true"] .colBar {
+  border-color: var(--bar);
+  opacity: 1;
+}
+
+.colGhost .colValue {
+  color: var(--muted);
 }
 
 .chartNote {
@@ -779,6 +823,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet,
   .colBar,
+  .tCounting i,
   .line[data-status="doing"] .mark::before {
     animation: none;
   }
