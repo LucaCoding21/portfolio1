@@ -108,9 +108,9 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     .format(new Date())
     .slice(0, 7);
 
-  // This month so far, until its numbers are saved: visitors and website phone
-  // taps live from GA4 (an hour old at most), inquiries and Google Business
-  // Profile calls from the weekly count (Command Center's seo-weekly script).
+  // This month so far, until its numbers are saved: visitors, visitors from
+  // Google and website phone taps live from GA4 (an hour old at most),
+  // inquiries from the weekly count (Command Center's seo-weekly script).
   let soFar: ReportView["soFar"] = null;
   const thisMonthSaved = months.some((m) => m.month === thisMonth && Object.keys(m.values).length > 0);
   if (!thisMonthSaved && (!baseMonth || thisMonth > baseMonth)) {
@@ -118,7 +118,7 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     const raw = d.live_sources && typeof d.live_sources === "object" ? (d.live_sources as Record<string, unknown>) : {};
     for (const m of metrics) {
       const s = raw[m.id];
-      if (s === "visitors" || s === "phone_clicks" || s === "inquiries") sources[m.id] = s;
+      if (s === "visitors" || s === "google_visitors" || s === "phone_clicks" || s === "inquiries") sources[m.id] = s;
     }
     const weekly = d.so_far && typeof d.so_far === "object" && str(d.so_far.month) === thisMonth ? d.so_far : null;
     const weeklyNum = (k: string) => (typeof weekly?.[k] === "number" && Number.isFinite(weekly[k]) ? (weekly[k] as number) : null);
@@ -128,7 +128,8 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     const values: Record<string, number> = {};
     for (const [id, source] of Object.entries(sources)) {
       if (source === "visitors" && ga4) values[id] = ga4.visitors;
-      if (source === "phone_clicks" && ga4) values[id] = ga4.phoneTaps + (weeklyNum("gbp_calls") ?? 0);
+      if (source === "google_visitors" && ga4) values[id] = ga4.googleVisitors;
+      if (source === "phone_clicks" && ga4) values[id] = ga4.phoneTaps;
       if (source === "inquiries" && weeklyNum("inquiries") != null) values[id] = weeklyNum("inquiries")!;
     }
     if (Object.keys(values).length > 0) soFar = { month: thisMonth, values };

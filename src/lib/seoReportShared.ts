@@ -55,8 +55,8 @@ export interface ReportView {
   giftLink: string | null;
   /**
    * This month so far, until its numbers are saved: metric id -> value.
-   * Visitors and phone taps are live from GA4; inquiries and Google profile
-   * calls come from the weekly count.
+   * Visitors, visitors from Google and phone taps are live from GA4; inquiries
+   * come from the weekly count.
    */
   soFar: { month: string; values: Record<string, number> } | null;
 }

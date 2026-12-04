@@ -17,6 +17,8 @@ import { loadServiceAccount } from "@/lib/firebaseAdmin";
 export interface Ga4Numbers {
   /** Total users (GA4's "Users"). */
   visitors: number;
+  /** Users who came from Google search ("google / organic"). */
+  googleVisitors: number;
   /** phone_click events: taps on the website's phone number. */
   phoneTaps: number;
 }
@@ -57,7 +59,7 @@ async function accessToken(): Promise<string> {
 
 type BatchResponse = { reports?: { rows?: { metricValues?: { value?: string }[] }[] }[] };
 
-/** Visitors and phone taps from the first of `month` (YYYY-MM) until today. */
+/** Visitors, visitors from Google and phone taps from the first of `month` (YYYY-MM) until today. */
 export async function ga4MonthSoFar(propertyId: string, month: string): Promise<Ga4Numbers | null> {
   const key = `${propertyId}:${month}`;
   const hit = cache.get(key);
@@ -77,6 +79,13 @@ export async function ga4MonthSoFar(propertyId: string, month: string): Promise<
               metrics: [{ name: "eventCount" }],
               dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { value: "phone_click" } } },
             },
+            {
+              dateRanges,
+              metrics: [{ name: "totalUsers" }],
+              dimensionFilter: {
+                filter: { fieldName: "sessionSourceMedium", stringFilter: { value: "google / organic" } },
+              },
+            },
           ],
         }),
         cache: "no-store",
@@ -86,7 +95,7 @@ export async function ga4MonthSoFar(propertyId: string, month: string): Promise<
     if (!res.ok) throw new Error(`GA4 ${res.status}`);
     const data = (await res.json()) as BatchResponse;
     const value = (i: number) => Number(data.reports?.[i]?.rows?.[0]?.metricValues?.[0]?.value ?? 0);
-    const out = { visitors: value(0), phoneTaps: value(1) };
+    const out = { visitors: value(0), phoneTaps: value(1), googleVisitors: value(2) };
     cache.set(key, { at: Date.now(), value: out });
     return out;
   } catch (err) {
