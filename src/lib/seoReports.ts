@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { DocumentData } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebaseAdmin";
+import { shiftMonth } from "@/lib/seoReportShared";
 import type { MetricKind, ReportKeyword, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
 export type { ReportView } from "@/lib/seoReportShared";
@@ -88,12 +89,18 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.added - a.added))
     .map((w): ReportWork => ({ id: w.id, title: w.title, why: w.why, link: w.link, status: w.status, date: w.date }));
 
+  // The client's results start at the base month: the month before the SEO
+  // work started (their starting numbers). Older history stays in Command
+  // Center only, so the first month they see has no "vs last month".
+  const startedMonth = /^\d{4}-\d{2}$/.test(str(d.started_month)) ? str(d.started_month) : null;
+  const baseMonth = startedMonth ? shiftMonth(startedMonth, 1) : null;
+
   const months: ReportMonth[] = monthSnap.docs
     .map((m) => {
       const x = m.data();
       return { month: str(x.month) || m.id, values: numMap(x.values), ranks: numMap(x.ranks) };
     })
-    .filter((m) => /^\d{4}-\d{2}$/.test(m.month))
+    .filter((m) => /^\d{4}-\d{2}$/.test(m.month) && (!baseMonth || m.month >= baseMonth))
     .sort((a, b) => (a.month < b.month ? 1 : -1));
 
   const set = new Set<string>();
@@ -119,7 +126,7 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   return {
     business: str(d.business),
     siteUrl: /^https?:\/\//i.test(str(d.site_url)) ? str(d.site_url) : "",
-    startedMonth: /^\d{4}-\d{2}$/.test(str(d.started_month)) ? str(d.started_month) : null,
+    startedMonth,
     updated: new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(updatedAt),
     metrics,
     keywords,
