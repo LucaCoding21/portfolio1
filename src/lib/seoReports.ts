@@ -3,6 +3,7 @@ import type { DocumentData } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebaseAdmin";
 import { ga4ByMonth } from "@/lib/ga4";
 import { endpointMonthlyCounts } from "@/lib/posthogEndpoint";
+import { rankTrackerPositions } from "@/lib/ahrefsRankTracker";
 import { shiftMonth } from "@/lib/seoReportShared";
 import type { MetricKind, ReportKeyword, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
@@ -48,6 +49,12 @@ function toDate(v: unknown): Date | null {
   return null;
 }
 
+/** Last day of a YYYY-MM month, as YYYY-MM-DD. */
+function monthEndDay(month: string): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
 export const getReportByToken = cache(async (token: string): Promise<ReportView | null> => {
   if (!REPORT_TOKEN_RE.test(token)) return null;
   const db = firestore();
@@ -71,7 +78,12 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     }));
   const keywords: ReportKeyword[] = (Array.isArray(d.keywords) ? d.keywords : [])
     .filter((k: DocumentData) => k && str(k.id) && str(k.term))
-    .map((k: DocumentData) => ({ id: str(k.id), term: str(k.term), where: k.where === "maps" ? "maps" : "google" }));
+    .map((k: DocumentData) => ({
+      id: str(k.id),
+      term: str(k.term),
+      where: k.where === "maps" ? "maps" : "google",
+      location: str(k.location) || null,
+    }));
 
   const work: ReportWork[] = workSnap.docs
     .map((w) => {
@@ -119,8 +131,15 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     const s = raw[m.id];
     if (s === "visitors" || s === "google_visitors" || s === "phone_clicks" || s === "inquiries") sources[m.id] = s;
   }
+  // Google positions come from the report's Ahrefs Rank Tracker project: each
+  // search is matched on its words and city (Seattle, Tacoma, ...).
+  const rankProject = Number((d.ahrefs_rank_tracker as DocumentData | undefined)?.project_id) || null;
   const liveFrom = startedMonth && startedMonth <= thisMonth ? startedMonth : null;
-  if (liveFrom && Object.keys(sources).length > 0) {
+  const liveMonths: string[] = [];
+  for (let m = liveFrom; m && m <= thisMonth; m = shiftMonth(m, -1)) {
+    if (!months.some((x) => x.month === m && Object.keys(x.values).length > 0)) liveMonths.push(m);
+  }
+  if (liveMonths.length > 0 && (Object.keys(sources).length > 0 || (rankProject && keywords.length > 0))) {
     const propertyId = /^\d+$/.test(str(d.ga4_property_id)) ? str(d.ga4_property_id) : null;
     const ph = d.posthog_inquiries && typeof d.posthog_inquiries === "object" ? (d.posthog_inquiries as DocumentData) : null;
     const phRef =
@@ -128,12 +147,17 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         ? { projectId: str(ph.project_id), name: str(ph.endpoint), version: typeof ph.version === "number" ? ph.version : null }
         : null;
     const kinds = Object.values(sources);
-    const [ga4, inquiries] = await Promise.all([
-      propertyId && kinds.some((s) => s !== "inquiries") ? ga4ByMonth(propertyId, liveFrom) : null,
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+    const [ga4, inquiries, positions] = await Promise.all([
+      propertyId && liveFrom && kinds.some((s) => s !== "inquiries") ? ga4ByMonth(propertyId, liveFrom) : null,
       phRef && kinds.includes("inquiries") ? endpointMonthlyCounts(phRef) : null,
+      rankProject && keywords.length > 0
+        ? Promise.all(
+            liveMonths.map((m) => (m === thisMonth ? rankTrackerPositions(rankProject, today, true) : rankTrackerPositions(rankProject, monthEndDay(m), false))),
+          )
+        : null,
     ]);
-    for (let month = liveFrom; month <= thisMonth; month = shiftMonth(month, -1)) {
-      if (months.some((m) => m.month === month && Object.keys(m.values).length > 0)) continue;
+    for (const [i, month] of liveMonths.entries()) {
       const g = ga4?.[month];
       const values: Record<string, number> = {};
       for (const [id, source] of Object.entries(sources)) {
@@ -142,9 +166,20 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         if (source === "phone_clicks" && ga4) values[id] = g?.phoneTaps ?? 0;
         if (source === "inquiries" && inquiries) values[id] = inquiries[month] ?? 0;
       }
-      if (Object.keys(values).length === 0) continue;
-      if (month === thisMonth) soFar = { month, values };
-      else months.push({ month, values, ranks: {} });
+      const ranks: Record<string, number> = {};
+      const rows = positions?.[i];
+      if (rows) {
+        for (const k of keywords) {
+          const row = rows.find(
+            (r) => r.keyword.toLowerCase() === k.term.toLowerCase() && (!k.location || r.location.split(",")[0]!.trim() === k.location),
+          );
+          // 0 = checked and not in the top 100 ("Not showing yet"); unchecked rows stay out.
+          if (row && row.checked) ranks[k.id] = row.position ?? 0;
+        }
+      }
+      if (Object.keys(values).length === 0 && Object.keys(ranks).length === 0) continue;
+      if (month === thisMonth) soFar = { month, values, ranks };
+      else months.push({ month, values, ranks });
     }
   }
   months.sort((a, b) => (a.month < b.month ? 1 : -1));

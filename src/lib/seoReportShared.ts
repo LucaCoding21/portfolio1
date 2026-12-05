@@ -17,6 +17,8 @@ export interface ReportKeyword {
   id: string;
   term: string;
   where: "google" | "maps";
+  /** The city it's checked from ("Seattle"), or null. */
+  location: string | null;
 }
 
 export interface ReportMonth {
@@ -58,7 +60,7 @@ export interface ReportView {
    * Visitors, visitors from Google and phone taps are live from GA4; inquiries
    * from a PostHog endpoint (lead_sent per month).
    */
-  soFar: { month: string; values: Record<string, number> } | null;
+  soFar: { month: string; values: Record<string, number>; ranks?: Record<string, number> } | null;
 }
 
 // ---- The month math, as Command Center's lib/seo-reports.ts does it ----

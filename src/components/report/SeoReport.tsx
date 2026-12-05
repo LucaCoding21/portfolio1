@@ -105,9 +105,13 @@ export default function SeoReport({ report }: { report: ReportView }) {
   const cols = chart.length + (ghost ? 1 : 0);
 
   // Positions: the newest check on or before this month, and the first ever.
+  // This month's live positions (Ahrefs) count as a check too.
+  const rankMonths = report.soFar?.ranks
+    ? [...report.months, { month: report.soFar.month, values: {}, ranks: report.soFar.ranks }]
+    : report.months;
   const ranks = report.keywords
     .map((k) => {
-      const checked = [...report.months].filter((m) => m.ranks[k.id] != null).sort((a, b) => (a.month < b.month ? -1 : 1));
+      const checked = [...rankMonths].filter((m) => m.ranks[k.id] != null).sort((a, b) => (a.month < b.month ? -1 : 1));
       const now = [...checked].reverse().find((m) => m.month <= month);
       if (!now) return null;
       const start = checked[0]!;
@@ -282,6 +286,7 @@ export default function SeoReport({ report }: { report: ReportView }) {
                           </span>
                           <span className={s.where}>
                             {k.where === "maps" ? "Google Maps" : "Google"}
+                            {k.location && ` · ${k.location}`}
                             {at !== month && ` · checked in ${monthName(at)}`}
                           </span>
                           <span className={s.rankRight}>

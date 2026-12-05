@@ -1,0 +1,63 @@
+/**
+ * Google positions from an Ahrefs Rank Tracker project (Dec 2026), server
+ * only. Each search is tracked from a city (Seattle, Tacoma, ...), so a row is
+ * a keyword plus its location. Ahrefs checks them about weekly; Rank Tracker
+ * reads cost no API units.
+ *
+ * AHREFS_API_KEY is the workspace's Ahrefs API v3 key. Without it, or on any
+ * failure, this returns null and the positions just don't show. Answers are
+ * kept for an hour (a past day's for a day: it can't change).
+ */
+
+const HOUR = 60 * 60 * 1000;
+const cache = new Map<string, { at: number; ttl: number; value: RankRow[] }>();
+
+export interface RankRow {
+  keyword: string;
+  /** "Seattle, Washington, United States" */
+  location: string;
+  /** Organic position, or null when not in the top 100. */
+  position: number | null;
+  /** false until Ahrefs has checked Google for the search (serp_updated is
+   * empty before the first check; keyword_has_data is already true then). */
+  checked: boolean;
+}
+
+/** Every tracked search's position on `date` (YYYY-MM-DD), mobile results. */
+export async function rankTrackerPositions(projectId: number, date: string, isToday: boolean): Promise<RankRow[] | null> {
+  const apiKey = process.env.AHREFS_API_KEY;
+  if (!apiKey) return null;
+  const key = `${projectId}:${date}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value;
+  try {
+    const params = new URLSearchParams({
+      project_id: String(projectId),
+      date,
+      device: "mobile",
+      select: "keyword,location,position,serp_updated",
+    });
+    const res = await fetch(`https://api.ahrefs.com/v3/rank-tracker/overview?${params}`, {
+      headers: { authorization: `Bearer ${apiKey}`, accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`Ahrefs Rank Tracker ${res.status}`);
+    const data = (await res.json()) as {
+      overviews?: { keyword?: string; location?: string; position?: number | null; serp_updated?: string | null }[];
+    };
+    const rows: RankRow[] = (data.overviews ?? [])
+      .filter((r) => typeof r.keyword === "string" && typeof r.location === "string")
+      .map((r) => ({
+        keyword: r.keyword!,
+        location: r.location!,
+        position: typeof r.position === "number" ? r.position : null,
+        checked: typeof r.serp_updated === "string" && r.serp_updated !== "",
+      }));
+    cache.set(key, { at: Date.now(), ttl: isToday ? HOUR : 24 * HOUR, value: rows });
+    return rows;
+  } catch (err) {
+    console.error("Ahrefs positions failed:", err instanceof Error ? err.message : err);
+    return hit?.value ?? null;
+  }
+}
