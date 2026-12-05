@@ -10,6 +10,14 @@
  */
 
 const HOUR = 60 * 60 * 1000;
+/**
+ * Ahrefs saves Google's results first and works out positions later (about an
+ * hour after a new project's first check). Until a check is this old, a
+ * search with no position may just not be worked out yet, so it isn't shown
+ * as "Not showing yet".
+ */
+const SETTLE = 6 * HOUR;
+const settled = (checkedAt: string) => Date.now() - Date.parse(checkedAt) > SETTLE;
 const cache = new Map<string, { at: number; ttl: number; value: RankRow[] }>();
 const rivalCache = new Map<string, { at: number; ttl: number; value: RivalRow[] }>();
 
@@ -53,7 +61,8 @@ export async function rankTrackerPositions(projectId: number, date: string, isTo
         keyword: r.keyword!,
         location: r.location!,
         position: typeof r.position === "number" ? r.position : null,
-        checked: typeof r.serp_updated === "string" && r.serp_updated !== "",
+        checked:
+          typeof r.serp_updated === "string" && r.serp_updated !== "" && (typeof r.position === "number" || settled(r.serp_updated)),
       }));
     // Ahrefs saves Google's results first and works out positions a while
     // later (hours, after a project's first check). Checked searches with no
@@ -112,19 +121,21 @@ export async function rankTrackerRivals(projectId: number, date: string, isToday
     };
     let rows: RivalRow[] = (data.keywords ?? [])
       .filter((r) => typeof r.keyword === "string" && typeof r.location === "string")
-      .map((r) => ({
-        keyword: r.keyword!,
-        location: r.location!,
-        checked: typeof r.serp_updated === "string" && r.serp_updated !== "",
-        hits: (r.competitors_list ?? []).flatMap((c) => {
+      .map((r) => {
+        const hits = (r.competitors_list ?? []).flatMap((c) => {
           if (typeof c.url !== "string" || typeof c.position !== "number") return [];
           try {
             return [{ host: new URL(c.url).hostname.toLowerCase(), position: c.position }];
           } catch {
             return [];
           }
-        }),
-      }));
+        });
+        const at = r.serp_updated;
+        // A search counts once anyone has a position on it (the client's own
+        // page is in the list too) or its check has settled.
+        const checked = typeof at === "string" && at !== "" && (hits.length > 0 || settled(at));
+        return { keyword: r.keyword!, location: r.location!, checked, hits };
+      });
     // As with positions: no competitor anywhere means not worked out yet.
     if (!rows.some((r) => r.checked && r.hits.length > 0)) rows = rows.map((r) => ({ ...r, checked: false }));
     rivalCache.set(key, { at: Date.now(), ttl: isToday ? HOUR : 24 * HOUR, value: rows });
