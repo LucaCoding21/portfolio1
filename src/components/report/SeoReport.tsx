@@ -107,7 +107,7 @@ export default function SeoReport({ report }: { report: ReportView }) {
   // Positions: the newest check on or before this month, and the first ever.
   // This month's live positions (Ahrefs) count as a check too.
   const rankMonths = report.soFar?.ranks
-    ? [...report.months, { month: report.soFar.month, values: {}, ranks: report.soFar.ranks }]
+    ? [...report.months, { month: report.soFar.month, values: {}, ranks: report.soFar.ranks, rivals: report.soFar.rivals }]
     : report.months;
   const ranks = report.keywords
     .map((k) => {
@@ -118,6 +118,19 @@ export default function SeoReport({ report }: { report: ReportView }) {
       return { k, pos: now.ranks[k.id]!, at: now.month, start: start.ranks[k.id]!, startMonth: start.month };
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
+
+  // Competitors: page 1 counts from the newest check on or before this month,
+  // over the same searches. The client first on a tie.
+  const rivalMonth = [...rankMonths]
+    .filter((m) => m.rivals && m.month <= month)
+    .sort((a, b) => (a.month < b.month ? 1 : -1))[0];
+  const rivalOf = rivalMonth ? Object.keys(rivalMonth.ranks).length : 0;
+  const rivalRows = rivalMonth
+    ? [
+        { name: report.business || "You", n: Object.values(rivalMonth.ranks).filter((p) => p > 0 && p <= 10).length, you: true },
+        ...report.rivals.map((c) => ({ name: c, n: rivalMonth.rivals?.[c] ?? 0, you: false })),
+      ].sort((a, b) => b.n - a.n || Number(b.you) - Number(a.you))
+    : [];
 
   return (
     <div className={s.page}>
@@ -310,6 +323,26 @@ export default function SeoReport({ report }: { report: ReportView }) {
                         </li>
                       );
                     })}
+                  </ul>
+                </section>
+              )}
+
+              {rivalRows.length > 1 && rivalOf > 0 && (
+                <section className={s.block}>
+                  <h2 className={s.head}>You vs your competitors</h2>
+                  <p className={s.sub}>On page 1 of Google, out of the {rivalOf} searches above.</p>
+                  <ul className={s.rivals}>
+                    {rivalRows.map((r) => (
+                      <li key={r.name} className={r.you ? `${s.rival} ${s.rivalYou}` : s.rival}>
+                        <span className={s.rivalName}>{r.name}</span>
+                        <span className={s.rivalTrack}>
+                          <span className={s.rivalBar} style={{ width: `${(r.n / rivalOf) * 100}%` }} />
+                        </span>
+                        <span className={s.rivalCount}>
+                          <b>{r.n}</b> of {rivalOf}
+                        </span>
+                      </li>
+                    ))}
                   </ul>
                 </section>
               )}

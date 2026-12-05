@@ -3,7 +3,7 @@ import type { DocumentData } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebaseAdmin";
 import { ga4ByMonth } from "@/lib/ga4";
 import { endpointMonthlyCounts } from "@/lib/posthogEndpoint";
-import { rankTrackerPositions } from "@/lib/ahrefsRankTracker";
+import { rankTrackerPositions, rankTrackerRivals } from "@/lib/ahrefsRankTracker";
 import { shiftMonth } from "@/lib/seoReportShared";
 import type { MetricKind, ReportKeyword, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
@@ -133,7 +133,20 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   }
   // Google positions come from the report's Ahrefs Rank Tracker project: each
   // search is matched on its words and city (Seattle, Tacoma, ...).
-  const rankProject = Number((d.ahrefs_rank_tracker as DocumentData | undefined)?.project_id) || null;
+  const tracker = d.ahrefs_rank_tracker && typeof d.ahrefs_rank_tracker === "object" ? (d.ahrefs_rank_tracker as DocumentData) : null;
+  const rankProject = Number(tracker?.project_id) || null;
+  // The competitors shown beside the client, as domains ("apexrailings.com"):
+  // the ones tracked in that Ahrefs project that Command Center lists.
+  const rivals: string[] = [
+    ...new Set<string>(
+      (Array.isArray(tracker?.competitors) ? (tracker.competitors as unknown[]) : [])
+        .map((c) => str(c).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, ""))
+        .filter((c) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(c)),
+    ),
+  ];
+  const onDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+  const sameSearch = (k: ReportKeyword, r: { keyword: string; location: string }) =>
+    r.keyword.toLowerCase() === k.term.toLowerCase() && (!k.location || r.location.split(",")[0]!.trim() === k.location);
   const liveFrom = startedMonth && startedMonth <= thisMonth ? startedMonth : null;
   const liveMonths: string[] = [];
   for (let m = liveFrom; m && m <= thisMonth; m = shiftMonth(m, -1)) {
@@ -148,13 +161,15 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         : null;
     const kinds = Object.values(sources);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-    const [ga4, inquiries, positions] = await Promise.all([
+    const dayFor = (m: string) => (m === thisMonth ? today : monthEndDay(m));
+    const [ga4, inquiries, positions, rivalRows] = await Promise.all([
       propertyId && liveFrom && kinds.some((s) => s !== "inquiries") ? ga4ByMonth(propertyId, liveFrom) : null,
       phRef && kinds.includes("inquiries") ? endpointMonthlyCounts(phRef) : null,
       rankProject && keywords.length > 0
-        ? Promise.all(
-            liveMonths.map((m) => (m === thisMonth ? rankTrackerPositions(rankProject, today, true) : rankTrackerPositions(rankProject, monthEndDay(m), false))),
-          )
+        ? Promise.all(liveMonths.map((m) => rankTrackerPositions(rankProject, dayFor(m), m === thisMonth)))
+        : null,
+      rankProject && keywords.length > 0 && rivals.length > 0
+        ? Promise.all(liveMonths.map((m) => rankTrackerRivals(rankProject, dayFor(m), m === thisMonth)))
         : null,
     ]);
     for (const [i, month] of liveMonths.entries()) {
@@ -170,16 +185,30 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
       const rows = positions?.[i];
       if (rows) {
         for (const k of keywords) {
-          const row = rows.find(
-            (r) => r.keyword.toLowerCase() === k.term.toLowerCase() && (!k.location || r.location.split(",")[0]!.trim() === k.location),
-          );
+          const row = rows.find((r) => sameSearch(k, r));
           // 0 = checked and not in the top 100 ("Not showing yet"); unchecked rows stay out.
           if (row && row.checked) ranks[k.id] = row.position ?? 0;
         }
       }
+      // Each competitor: on page 1 (top 10) for how many of the same searches.
+      let rivalCounts: Record<string, number> | undefined;
+      const rr = rivalRows?.[i];
+      if (rr && Object.keys(ranks).length > 0) {
+        const counts: Record<string, number> = Object.fromEntries(rivals.map((c) => [c, 0]));
+        let seen = 0;
+        for (const k of keywords) {
+          if (ranks[k.id] == null) continue;
+          const row = rr.find((r) => sameSearch(k, r));
+          if (!row || !row.checked) continue;
+          seen++;
+          for (const c of rivals) if (row.hits.some((h) => h.position <= 10 && onDomain(h.host, c))) counts[c]!++;
+        }
+        if (seen > 0) rivalCounts = counts;
+      }
       if (Object.keys(values).length === 0 && Object.keys(ranks).length === 0) continue;
-      if (month === thisMonth) soFar = { month, values, ranks };
-      else months.push({ month, values, ranks });
+      const entry = { month, values, ranks, ...(rivalCounts ? { rivals: rivalCounts } : {}) };
+      if (month === thisMonth) soFar = entry;
+      else months.push(entry);
     }
   }
   months.sort((a, b) => (a.month < b.month ? 1 : -1));
@@ -215,6 +244,7 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     defaultMonth: monthList[0] ?? thisMonth,
     fresh: Date.now() - updatedAt.getTime() < 14 * 86_400_000,
     giftLink,
+    rivals,
     soFar,
   };
 });

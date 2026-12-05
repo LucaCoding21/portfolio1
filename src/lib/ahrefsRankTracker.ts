@@ -1,6 +1,6 @@
 /**
  * Google positions from an Ahrefs Rank Tracker project (Dec 2026), server
- * only. Each search is tracked from a city (Seattle, Tacoma, ...), so a row is
+ * only: the client's own, and the tracked competitors'. Each search is tracked from a city (Seattle, Tacoma, ...), so a row is
  * a keyword plus its location. Ahrefs checks them about weekly; Rank Tracker
  * reads cost no API units.
  *
@@ -11,6 +11,7 @@
 
 const HOUR = 60 * 60 * 1000;
 const cache = new Map<string, { at: number; ttl: number; value: RankRow[] }>();
+const rivalCache = new Map<string, { at: number; ttl: number; value: RivalRow[] }>();
 
 export interface RankRow {
   keyword: string;
@@ -58,6 +59,71 @@ export async function rankTrackerPositions(projectId: number, date: string, isTo
     return rows;
   } catch (err) {
     console.error("Ahrefs positions failed:", err instanceof Error ? err.message : err);
+    return hit?.value ?? null;
+  }
+}
+
+export interface RivalRow {
+  keyword: string;
+  location: string;
+  checked: boolean;
+  /** Where each tracked competitor ranks: the ranking page's host
+   * ("www.apexrailings.com") and its position. Competitors not in the top 100
+   * are left out. */
+  hits: { host: string; position: number }[];
+}
+
+/**
+ * The project's tracked competitors (added in Ahrefs) for every search on
+ * `date`, mobile results. Ahrefs lists them without saying which is which, so
+ * each one is known by the host of the page that ranks.
+ */
+export async function rankTrackerRivals(projectId: number, date: string, isToday: boolean): Promise<RivalRow[] | null> {
+  const apiKey = process.env.AHREFS_API_KEY;
+  if (!apiKey) return null;
+  const key = `${projectId}:${date}`;
+  const hit = rivalCache.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value;
+  try {
+    const params = new URLSearchParams({
+      project_id: String(projectId),
+      date,
+      device: "mobile",
+      select: "keyword,location,serp_updated,competitors_list",
+    });
+    const res = await fetch(`https://api.ahrefs.com/v3/rank-tracker/competitors-overview?${params}`, {
+      headers: { authorization: `Bearer ${apiKey}`, accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`Ahrefs competitors ${res.status}`);
+    const data = (await res.json()) as {
+      keywords?: {
+        keyword?: string;
+        location?: string;
+        serp_updated?: string | null;
+        competitors_list?: { url?: string | null; position?: number | null }[];
+      }[];
+    };
+    const rows: RivalRow[] = (data.keywords ?? [])
+      .filter((r) => typeof r.keyword === "string" && typeof r.location === "string")
+      .map((r) => ({
+        keyword: r.keyword!,
+        location: r.location!,
+        checked: typeof r.serp_updated === "string" && r.serp_updated !== "",
+        hits: (r.competitors_list ?? []).flatMap((c) => {
+          if (typeof c.url !== "string" || typeof c.position !== "number") return [];
+          try {
+            return [{ host: new URL(c.url).hostname.toLowerCase(), position: c.position }];
+          } catch {
+            return [];
+          }
+        }),
+      }));
+    rivalCache.set(key, { at: Date.now(), ttl: isToday ? HOUR : 24 * HOUR, value: rows });
+    return rows;
+  } catch (err) {
+    console.error("Ahrefs competitors failed:", err instanceof Error ? err.message : err);
     return hit?.value ?? null;
   }
 }

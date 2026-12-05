@@ -519,6 +519,84 @@
   white-space: nowrap;
 }
 
+/* competitors: page 1 counts as bars, the client's in yellow */
+.rivals {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rival {
+  display: grid;
+  grid-template-areas: "name track count";
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.25rem;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--tile);
+  font-size: 14px;
+}
+
+.rivalName {
+  grid-area: name;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rivalYou .rivalName {
+  font-weight: 700;
+}
+
+.rivalTrack {
+  grid-area: track;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.rivalBar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #d9d6cf;
+}
+
+.rivalYou .rivalBar {
+  background: var(--yellow);
+}
+
+.rivalCount {
+  grid-area: count;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rivalCount b {
+  color: var(--ink);
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* phones: name and count on top, the bar full width under them */
+@media (max-width: 600px) {
+  .rival {
+    grid-template-areas:
+      "name count"
+      "track track";
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+}
+
 /* the work: the card's green checks */
 .checks {
   margin: 6px 0 0;
