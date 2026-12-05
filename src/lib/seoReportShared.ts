@@ -25,9 +25,17 @@ export interface ReportMonth {
   month: string;
   values: Record<string, number>;
   ranks: Record<string, number>;
-  /** Competitor domain -> how many of the month's checked searches it's on
-   * page 1 for (live from Ahrefs). */
-  rivals?: Record<string, number>;
+  /** Competitor domain -> keyword id -> its Google position that month
+   * (0 = not in the top 100), for the searches the client was checked on. */
+  rivals?: Record<string, Record<string, number>>;
+}
+
+/** A competitor shown beside the client. */
+export interface ReportRival {
+  /** "apexrailings.com", how it's matched in Ahrefs and keyed in months. */
+  domain: string;
+  /** "Apex Railing Solutions", or the domain when no name is set. */
+  name: string;
 }
 
 export interface ReportWork {
@@ -58,14 +66,14 @@ export interface ReportView {
   fresh: boolean;
   /** The client's referral gift page (/g/<token>), when the report is linked to one. */
   giftLink: string | null;
-  /** The competitors shown next to the client ("apexrailings.com"). */
-  rivals: string[];
+  /** The competitors shown next to the client. */
+  rivals: ReportRival[];
   /**
    * This month so far, until its numbers are saved: metric id -> value.
    * Visitors, visitors from Google and phone taps are live from GA4; inquiries
    * from a PostHog endpoint (lead_sent per month).
    */
-  soFar: { month: string; values: Record<string, number>; ranks?: Record<string, number>; rivals?: Record<string, number> } | null;
+  soFar: { month: string; values: Record<string, number>; ranks?: Record<string, number>; rivals?: Record<string, Record<string, number>> } | null;
 }
 
 // ---- The month math, as Command Center's lib/seo-reports.ts does it ----

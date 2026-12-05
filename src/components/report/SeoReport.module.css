@@ -519,7 +519,47 @@
   white-space: nowrap;
 }
 
-/* competitors: page 1 counts as bars, the client's in yellow */
+/* "Show all 30 searches" under the first five */
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+
+.more:hover {
+  background: var(--chip);
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--bar);
+  outline-offset: 2px;
+}
+
+.more svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 0.2s var(--ease);
+}
+
+.more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* competitors, head to head: a split bar, the client's share in yellow */
 .rivals {
   display: grid;
   gap: 6px;
@@ -530,10 +570,7 @@
 
 .rival {
   display: grid;
-  grid-template-areas: "name track count";
-  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.25rem;
-  align-items: center;
-  gap: 12px;
+  gap: 8px;
   padding: 12px 14px;
   border-radius: 14px;
   background: var(--tile);
@@ -541,60 +578,97 @@
 }
 
 .rivalName {
-  grid-area: name;
   overflow: hidden;
-  font-weight: 500;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.rivalYou .rivalName {
-  font-weight: 700;
-}
-
 .rivalTrack {
-  grid-area: track;
-  height: 8px;
-  overflow: hidden;
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+
+.rivalYouBar,
+.rivalThemBar {
+  min-width: 0;
   border-radius: 999px;
-  background: #fff;
 }
 
-.rivalBar {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #d9d6cf;
-}
-
-.rivalYou .rivalBar {
+.rivalYouBar {
   background: var(--yellow);
 }
 
-.rivalCount {
-  grid-area: count;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: right;
-  white-space: nowrap;
+.rivalThemBar {
+  background: #d9d6cf;
 }
 
-.rivalCount b {
+.rivalScore {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.rivalScore b {
   color: var(--ink);
   font-family: var(--font-outfit), system-ui, sans-serif;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 }
 
-/* phones: name and count on top, the bar full width under them */
-@media (max-width: 600px) {
-  .rival {
-    grid-template-areas:
-      "name count"
-      "track track";
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 12px;
-  }
+.rivalYouScore {
+  color: var(--ink);
+}
+
+.passedHead {
+  margin: 18px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.passed {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.passed li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.passed b {
+  font-weight: 600;
+}
+
+.passedIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e3f2ec;
+  color: var(--good);
+}
+
+.passedIcon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.passedMore {
+  margin: 8px 0 0 28px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* the work: the card's green checks */
@@ -904,6 +978,10 @@
   .tCounting i,
   .line[data-status="doing"] .mark::before {
     animation: none;
+  }
+
+  .more svg {
+    transition: none;
   }
 }
 

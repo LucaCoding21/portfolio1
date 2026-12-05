@@ -5,7 +5,7 @@ import { ga4ByMonth } from "@/lib/ga4";
 import { endpointMonthlyCounts } from "@/lib/posthogEndpoint";
 import { rankTrackerPositions, rankTrackerRivals } from "@/lib/ahrefsRankTracker";
 import { shiftMonth } from "@/lib/seoReportShared";
-import type { MetricKind, ReportKeyword, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
+import type { MetricKind, ReportKeyword, ReportRival, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
 export type { ReportView } from "@/lib/seoReportShared";
 
@@ -24,7 +24,7 @@ export type { ReportView } from "@/lib/seoReportShared";
  *   seo_reports/{id}/months/{YYYY-MM}  month, values {metricId: n},
  *                                   ranks {keywordId: position, 0 = not
  *                                   showing yet}, rivals {competitor
- *                                   domain: searches on page 1}
+ *                                   domain: {keywordId: position}}
  *
  * A report that is switched off (active false) reads as not found. The token
  * is 16 random characters, so a link can't be guessed.
@@ -113,7 +113,13 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   const months: ReportMonth[] = monthSnap.docs
     .map((m) => {
       const x = m.data();
-      const rivals = numMap(x.rivals);
+      const rivals: Record<string, Record<string, number>> = {};
+      if (x.rivals && typeof x.rivals === "object") {
+        for (const [domain, byKeyword] of Object.entries(x.rivals as Record<string, unknown>)) {
+          const m = numMap(byKeyword);
+          if (Object.keys(m).length > 0) rivals[domain] = m;
+        }
+      }
       return {
         month: str(x.month) || m.id,
         values: numMap(x.values),
@@ -142,15 +148,16 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   // search is matched on its words and city (Seattle, Tacoma, ...).
   const tracker = d.ahrefs_rank_tracker && typeof d.ahrefs_rank_tracker === "object" ? (d.ahrefs_rank_tracker as DocumentData) : null;
   const rankProject = Number(tracker?.project_id) || null;
-  // The competitors shown beside the client, as domains ("apexrailings.com"):
-  // the ones tracked in that Ahrefs project that Command Center lists.
-  const rivals: string[] = [
-    ...new Set<string>(
-      (Array.isArray(tracker?.competitors) ? (tracker.competitors as unknown[]) : [])
-        .map((c) => str(c).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, ""))
-        .filter((c) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(c)),
-    ),
-  ];
+  // The competitors shown beside the client: the ones tracked in that Ahrefs
+  // project that Command Center lists, as "apexrailings.com" or
+  // {domain, name} ("Apex Railing Solutions").
+  const rivals: ReportRival[] = [];
+  for (const c of Array.isArray(tracker?.competitors) ? (tracker.competitors as unknown[]) : []) {
+    const o = c && typeof c === "object" ? (c as DocumentData) : null;
+    const domain = str(o ? o.domain : c).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) || rivals.some((r) => r.domain === domain)) continue;
+    rivals.push({ domain, name: str(o?.name).trim() || domain });
+  }
   const onDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
   const sameSearch = (k: ReportKeyword, r: { keyword: string; location: string }) =>
     r.keyword.toLowerCase() === k.term.toLowerCase() && (!k.location || r.location.split(",")[0]!.trim() === k.location);
@@ -199,23 +206,27 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
           if (row && row.checked) ranks[k.id] = row.position ?? 0;
         }
       }
-      // Each competitor: on page 1 (top 10) for how many of the same searches.
-      let rivalCounts: Record<string, number> | undefined;
+      // Each competitor's position on the same searches (0 = not in the top
+      // 100): its best-placed page, known by the page's host.
+      let rivalRanks: Record<string, Record<string, number>> | undefined;
       const rr = rivalRows?.[i];
       if (rr && Object.keys(ranks).length > 0) {
-        const counts: Record<string, number> = Object.fromEntries(rivals.map((c) => [c, 0]));
+        const byRival: Record<string, Record<string, number>> = Object.fromEntries(rivals.map((c) => [c.domain, {}]));
         let seen = 0;
         for (const k of keywords) {
           if (ranks[k.id] == null) continue;
           const row = rr.find((r) => sameSearch(k, r));
           if (!row || !row.checked) continue;
           seen++;
-          for (const c of rivals) if (row.hits.some((h) => h.position <= 10 && onDomain(h.host, c))) counts[c]!++;
+          for (const c of rivals) {
+            const best = Math.min(...row.hits.filter((h) => onDomain(h.host, c.domain)).map((h) => h.position));
+            byRival[c.domain]![k.id] = Number.isFinite(best) ? best : 0;
+          }
         }
-        if (seen > 0) rivalCounts = counts;
+        if (seen > 0) rivalRanks = byRival;
       }
       if (Object.keys(values).length === 0 && Object.keys(ranks).length === 0) continue;
-      const entry = { month, values, ranks, ...(rivalCounts ? { rivals: rivalCounts } : {}) };
+      const entry = { month, values, ranks, ...(rivalRanks ? { rivals: rivalRanks } : {}) };
       if (month === thisMonth) soFar = entry;
       else months.push(entry);
     }

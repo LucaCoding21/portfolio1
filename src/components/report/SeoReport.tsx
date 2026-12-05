@@ -15,6 +15,7 @@
  */
 import Image from "next/image";
 import { useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { WILLIAM_PHONE } from "@/lib/giftShared";
 import {
   dayLabel,
@@ -57,6 +58,40 @@ const Search = () => (
     <path d="m20 20-4.2-4.2" />
   </svg>
 );
+const Chevron = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+/** Searches and competitors shown before "Show all". */
+const RANKS_SHOWN = 5;
+const RIVALS_SHOWN = 3;
+
+/**
+ * "Show all ..." under a cut-down list. Closing it shrinks the list above the
+ * button, so the page is moved to keep the button where it was on screen.
+ */
+function ShowMore({ open, label, onChange }: { open: boolean; label: string; onChange: (open: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      className={s.more}
+      aria-expanded={open}
+      onClick={(e) => {
+        if (!open) return onChange(true);
+        const btn = e.currentTarget;
+        const before = btn.getBoundingClientRect().top;
+        flushSync(() => onChange(false));
+        // Instant: the site scrolls smoothly by default, which would slide.
+        window.scrollBy({ top: btn.getBoundingClientRect().top - before, behavior: "instant" });
+      }}
+    >
+      {open ? "Show less" : label}
+      <Chevron />
+    </button>
+  );
+}
+
 const Pin = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
@@ -66,6 +101,8 @@ const Pin = () => (
 
 export default function SeoReport({ report }: { report: ReportView }) {
   const [month, setMonth] = useState(report.defaultMonth);
+  const [allRanks, setAllRanks] = useState(false);
+  const [allRivals, setAllRivals] = useState(false);
   const data = report.months.find((m) => m.month === month) ?? null;
   const done = report.work.filter((w) => w.status === "done" && w.date.startsWith(month));
   const doing = report.work.filter((w) => w.status === "doing");
@@ -119,18 +156,45 @@ export default function SeoReport({ report }: { report: ReportView }) {
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
 
-  // Competitors: page 1 counts from the newest check on or before this month,
-  // over the same searches. The client first on a tie.
-  const rivalMonth = [...rankMonths]
-    .filter((m) => m.rivals && m.month <= month)
-    .sort((a, b) => (a.month < b.month ? 1 : -1))[0];
-  const rivalOf = rivalMonth ? Object.keys(rivalMonth.ranks).length : 0;
-  const rivalRows = rivalMonth
-    ? [
-        { name: report.business || "You", n: Object.values(rivalMonth.ranks).filter((p) => p > 0 && p <= 10).length, you: true },
-        ...report.rivals.map((c) => ({ name: c, n: rivalMonth.rivals?.[c] ?? 0, you: false })),
-      ].sort((a, b) => b.n - a.n || Number(b.you) - Number(a.you))
+  // Competitors, head to head: for each one, on how many of the client's
+  // searches the client shows up higher on Google, and on how many they do
+  // (from the newest check on or before this month; searches where neither
+  // shows up don't count). The toughest competitor first. Under them, who
+  // the client passed since the check before.
+  const rivalChecks = [...rankMonths].filter((m) => m.rivals).sort((a, b) => (a.month < b.month ? -1 : 1));
+  const rivalAt = rivalChecks.findLastIndex((m) => m.month <= month);
+  const rivalMonth = rivalAt >= 0 ? rivalChecks[rivalAt] : undefined;
+  const rivalBefore = rivalAt > 0 ? rivalChecks[rivalAt - 1] : undefined;
+  const ahead = (you: number | undefined, them: number | undefined) => you != null && you > 0 && (them === 0 || (them != null && you < them));
+  const termOf = new Map(report.keywords.map((k) => [k.id, k.term]));
+  const headToHead = rivalMonth
+    ? report.rivals
+        .map((c) => {
+          let you = 0;
+          let them = 0;
+          for (const [kid, pos] of Object.entries(rivalMonth.ranks)) {
+            const theirs = rivalMonth.rivals?.[c.domain]?.[kid];
+            if (theirs == null) continue;
+            if (ahead(pos, theirs)) you++;
+            else if (ahead(theirs, pos)) them++;
+          }
+          return { ...c, you, them };
+        })
+        .sort((a, b) => b.them - b.you - (a.them - a.you) || b.them - a.them)
     : [];
+  const passed =
+    rivalMonth && rivalBefore
+      ? report.rivals.flatMap((c) =>
+          Object.entries(rivalMonth.ranks)
+            .filter(([kid, pos]) => {
+              const was = rivalBefore.ranks[kid];
+              const theirs = rivalMonth.rivals?.[c.domain]?.[kid];
+              const theirsWas = rivalBefore.rivals?.[c.domain]?.[kid];
+              return ahead(pos, theirs) && ahead(theirsWas, was) && termOf.has(kid);
+            })
+            .map(([kid]) => ({ key: `${c.domain}:${kid}`, name: c.name, term: termOf.get(kid)! })),
+        )
+      : [];
 
   return (
     <div className={s.page}>
@@ -289,7 +353,7 @@ export default function SeoReport({ report }: { report: ReportView }) {
                   <h2 className={s.head}>Where you show up on Google</h2>
                   <p className={s.sub}>We check these searches every month. #1 is the top spot.</p>
                   <ul className={s.ranks}>
-                    {ranks.map(({ k, pos, at, start, startMonth }) => {
+                    {(allRanks ? ranks : ranks.slice(0, RANKS_SHOWN)).map(({ k, pos, at, start, startMonth }) => {
                       const gained = start === 0 ? (pos > 0 ? Infinity : 0) : pos === 0 ? -Infinity : start - pos;
                       return (
                         <li key={k.id} className={s.rank}>
@@ -324,26 +388,65 @@ export default function SeoReport({ report }: { report: ReportView }) {
                       );
                     })}
                   </ul>
+                  {ranks.length > RANKS_SHOWN && (
+                    <ShowMore open={allRanks} label={`Show all ${ranks.length} searches`} onChange={setAllRanks} />
+                  )}
                 </section>
               )}
 
-              {rivalRows.length > 1 && rivalOf > 0 && (
+              {headToHead.length > 0 && (
                 <section className={s.block}>
                   <h2 className={s.head}>You vs your competitors</h2>
-                  <p className={s.sub}>On page 1 of Google, out of the {rivalOf} searches above.</p>
+                  <p className={s.sub}>Who shows up higher on Google, search by search.</p>
                   <ul className={s.rivals}>
-                    {rivalRows.map((r) => (
-                      <li key={r.name} className={r.you ? `${s.rival} ${s.rivalYou}` : s.rival}>
-                        <span className={s.rivalName}>{r.name}</span>
-                        <span className={s.rivalTrack}>
-                          <span className={s.rivalBar} style={{ width: `${(r.n / rivalOf) * 100}%` }} />
-                        </span>
-                        <span className={s.rivalCount}>
-                          <b>{r.n}</b> of {rivalOf}
-                        </span>
-                      </li>
-                    ))}
+                    {(allRivals ? headToHead : headToHead.slice(0, RIVALS_SHOWN)).map((r) => {
+                      const total = r.you + r.them;
+                      return (
+                        <li key={r.domain} className={s.rival}>
+                          <span className={s.rivalName}>{r.name}</span>
+                          {total > 0 ? (
+                            <>
+                              <span className={s.rivalTrack} aria-hidden>
+                                <span className={s.rivalYouBar} style={{ flexGrow: r.you }} />
+                                <span className={s.rivalThemBar} style={{ flexGrow: r.them }} />
+                              </span>
+                              <span className={s.rivalScore}>
+                                <span className={s.rivalYouScore}>
+                                  You&rsquo;re ahead on <b>{r.you}</b>
+                                </span>
+                                <span>
+                                  They&rsquo;re ahead on <b>{r.them}</b>
+                                </span>
+                              </span>
+                            </>
+                          ) : (
+                            <span className={s.rivalScore}>Neither of you shows up yet</span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
+                  {headToHead.length > RIVALS_SHOWN && (
+                    <ShowMore open={allRivals} label={`Show all ${headToHead.length} competitors`} onChange={setAllRivals} />
+                  )}
+                  {passed.length > 0 && (
+                    <>
+                      <h3 className={s.passedHead}>Passed in {monthName(rivalMonth!.month)}</h3>
+                      <ul className={s.passed}>
+                        {passed.slice(0, 5).map((p) => (
+                          <li key={p.key}>
+                            <span className={s.passedIcon}>
+                              <Up />
+                            </span>
+                            <span>
+                              You passed <b>{p.name}</b> on &ldquo;{p.term}&rdquo;
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {passed.length > 5 && <p className={s.passedMore}>And {passed.length - 5} more</p>}
+                    </>
+                  )}
                 </section>
               )}
 
