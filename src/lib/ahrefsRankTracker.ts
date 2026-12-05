@@ -47,7 +47,7 @@ export async function rankTrackerPositions(projectId: number, date: string, isTo
     const data = (await res.json()) as {
       overviews?: { keyword?: string; location?: string; position?: number | null; serp_updated?: string | null }[];
     };
-    const rows: RankRow[] = (data.overviews ?? [])
+    let rows: RankRow[] = (data.overviews ?? [])
       .filter((r) => typeof r.keyword === "string" && typeof r.location === "string")
       .map((r) => ({
         keyword: r.keyword!,
@@ -55,6 +55,11 @@ export async function rankTrackerPositions(projectId: number, date: string, isTo
         position: typeof r.position === "number" ? r.position : null,
         checked: typeof r.serp_updated === "string" && r.serp_updated !== "",
       }));
+    // Ahrefs saves Google's results first and works out positions a while
+    // later (hours, after a project's first check). Checked searches with no
+    // position anywhere in the project means that hasn't happened yet, not
+    // "not in the top 100" everywhere, so none count as checked.
+    if (!rows.some((r) => r.checked && r.position != null)) rows = rows.map((r) => ({ ...r, checked: false }));
     cache.set(key, { at: Date.now(), ttl: isToday ? HOUR : 24 * HOUR, value: rows });
     return rows;
   } catch (err) {
@@ -105,7 +110,7 @@ export async function rankTrackerRivals(projectId: number, date: string, isToday
         competitors_list?: { url?: string | null; position?: number | null }[];
       }[];
     };
-    const rows: RivalRow[] = (data.keywords ?? [])
+    let rows: RivalRow[] = (data.keywords ?? [])
       .filter((r) => typeof r.keyword === "string" && typeof r.location === "string")
       .map((r) => ({
         keyword: r.keyword!,
@@ -120,6 +125,8 @@ export async function rankTrackerRivals(projectId: number, date: string, isToday
           }
         }),
       }));
+    // As with positions: no competitor anywhere means not worked out yet.
+    if (!rows.some((r) => r.checked && r.hits.length > 0)) rows = rows.map((r) => ({ ...r, checked: false }));
     rivalCache.set(key, { at: Date.now(), ttl: isToday ? HOUR : 24 * HOUR, value: rows });
     return rows;
   } catch (err) {

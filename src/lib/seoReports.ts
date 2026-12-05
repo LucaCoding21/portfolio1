@@ -160,8 +160,10 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         ? { projectId: str(ph.project_id), name: str(ph.endpoint), version: typeof ph.version === "number" ? ph.version : null }
         : null;
     const kinds = Object.values(sources);
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-    const dayFor = (m: string) => (m === thisMonth ? today : monthEndDay(m));
+    // Ahrefs dates its checks in UTC: an evening check in Vancouver is
+    // tomorrow's, so this month asks for today's UTC date.
+    const utcToday = new Date().toISOString().slice(0, 10);
+    const dayFor = (m: string) => (m === thisMonth ? utcToday : monthEndDay(m));
     const [ga4, inquiries, positions, rivalRows] = await Promise.all([
       propertyId && liveFrom && kinds.some((s) => s !== "inquiries") ? ga4ByMonth(propertyId, liveFrom) : null,
       phRef && kinds.includes("inquiries") ? endpointMonthlyCounts(phRef) : null,
