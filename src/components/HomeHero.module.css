@@ -312,3 +312,39 @@
   display: inline-flex;
   margin-right: 3px;
 }
+
+/* The SEO announcement (HeroAnnounce, Dec 5 2026) in the bottom right
+   corner, above Safari's toolbar on phones. When the plate shrinks in on
+   scroll it moves in by the plate's inset (--pad, from setVars) on the same
+   ease, so it stays inside the plate's rounded corner. */
+.announce {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + (var(--lvh, 1lvh) - var(--svh, 1svh)) * 100);
+  z-index: 3;
+  transition: translate 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 1280px) {
+  .announce {
+    right: 28px;
+    bottom: calc(28px + (var(--lvh, 1lvh) - var(--svh, 1svh)) * 100);
+  }
+}
+
+.plate.isZoomed ~ .announce {
+  translate: calc(-1 * var(--pad, 16px)) calc(-1 * var(--pad, 16px));
+}
+
+/* phones: it covers the hero and each phone draft places itself
+   (HeroAnnounce), clear of the plate's corners when it shrinks */
+@media (max-width: 767px) {
+  .announce {
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .plate.isZoomed ~ .announce {
+    translate: none;
+  }
+}

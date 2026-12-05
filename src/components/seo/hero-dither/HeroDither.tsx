@@ -84,8 +84,18 @@ const INTRO_LENGTH = 2.4;
 
 const SHARED = ["uRes", "uTime", "uFocus", "uSize", "uCell", "uRo", "uTa", "uZoom", "uSpread", "uLen", "uLight"];
 
-export default function HeroDither({ className }: { className?: string }) {
+export default function HeroDither({
+  className,
+  focus,
+}: {
+  className?: string;
+  /** a fixed framing for small cards (the homepage hero's SEO announcement,
+   *  Dec 5 2026): where the tower sits, 0 to 1 from the bottom left, and its
+   *  height as a share of the card; the low angle's camera either way */
+  focus?: [number, number, number];
+}) {
   const wrap = useRef<HTMLDivElement>(null);
+  const focusKey = focus?.join(",") ?? "";
 
   useEffect(() => {
     const host = wrap.current;
@@ -172,7 +182,10 @@ export default function HeroDither({ className }: { className?: string }) {
       const fbo = gl.createFramebuffer();
 
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const framing = () => (host.getBoundingClientRect().width <= 600 ? PHONE : WIDE);
+      const fixed: Framing | null = focusKey
+        ? { ...WIDE, focus: focusKey.split(",").map(Number) as [number, number, number] }
+        : null;
+      const framing = () => fixed ?? (host.getBoundingClientRect().width <= 600 ? PHONE : WIDE);
 
       let cols = 1;
       let rows = 1;
@@ -323,7 +336,7 @@ export default function HeroDither({ className }: { className?: string }) {
       else window.clearTimeout(idle);
       cleanup?.();
     };
-  }, []);
+  }, [focusKey]);
 
   return <div ref={wrap} className={className} aria-hidden />;
 }

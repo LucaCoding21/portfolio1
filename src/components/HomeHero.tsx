@@ -31,9 +31,14 @@ import { ScrollTrigger } from "gsap/dist/ScrollTrigger";
 import { CustomEase } from "gsap/dist/CustomEase";
 import { LOADER_HANDOFF_EVENT, MOBILE_MEDIA, POSTER, POSTER_MOBILE, REEL, REEL_MOBILE } from "./LoadingScreen";
 import { INTRO_EVENT } from "@/lib/intro";
+import dynamic from "next/dynamic";
 import s from "./HomeHero.module.css";
 
 gsap.registerPlugin(ScrollTrigger, CustomEase);
+
+/* the SEO announcement loads in its own chunk after the page, as it shows
+   nothing until the hero's intro has played (Dec 5 2026) */
+const HeroAnnounce = dynamic(() => import("@/components/hero-announce/HeroAnnounce"), { ssr: false });
 
 const DURATION_SLOW = 1;
 const EASE_OUT = "expo.out";
@@ -400,6 +405,12 @@ export default function HomeHero({ ready }: { ready: boolean }) {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* the SEO announcement in the corner (Dec 5 2026); after the plate in
+          the markup, so it can move in with it when it shrinks */}
+      <div className={s.announce}>
+        <HeroAnnounce on={tasksOn} />
       </div>
     </section>
   );

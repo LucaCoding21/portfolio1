@@ -56,7 +56,9 @@ export default function SeoHero() {
             <span className={`${s.nowrap} ${s.w}`} style={{ "--i": 6 } as React.CSSProperties}>
               AI <AiSwap />
             </span>{" "}
-            {words("without paying for ads.", 7)}
+            {/* phones keep "without paying" on one line, so the headline always
+                breaks the same way (Dec 5 2026; see .heroCopy > .h1) */}
+            <span className={s.keepPhone}>{words("without paying", 7)}</span> {words("for\u00a0ads.", 9)}
           </h1>
           {/* "or outbound sales" added Dec 1 2026, by request */}
           <p className={s.lede}>
@@ -81,7 +83,7 @@ export default function SeoHero() {
             <span>
               {/* the guarantee: the share image has it too (lib/seoOg.tsx),
                   so change both together */}
-              3× your SEO investment back in gross profit, or we work for free until you get there.{" "}
+              3× your SEO investment back in gross profit, or we work for free until you get&nbsp;there.{" "}
               {/* Nov 25 2026: a quiet link down to the guarantee section, so
                   owners who doubt it can read how it works; its clicks are
                   counted (guarantee_link_click) to see how many want that */}
@@ -112,7 +114,7 @@ export default function SeoHero() {
                 <strong>3,000+ inquiries</strong>{" "}
                 <span className={s.proofLong}>generated for local businesses by sites we&rsquo;ve built</span>
                 {/* phones: the short version, so it fits beside the faces */}
-                <span className={s.proofShort}>from sites we&rsquo;ve built</span>
+                <span className={s.proofShort}>from sites we&rsquo;ve&nbsp;built</span>
               </p>
             </div>
           </div>

@@ -205,6 +205,23 @@ details[open] > summary .plus {
 }
 
 .heroCopy > .h1 { grid-area: title; }
+
+/* Dec 5 2026: plain wrapping across the full column. On iPhones Safari's
+   first pass laid the headline out a line longer than every pass after it
+   (text-wrap: balance on a grid item that took only the width its text
+   needed), so on a cold load the words revealed a line higher and then
+   dropped when Outfit arrived or the first word finished fading in. Phrases
+   that shouldn't end up alone are tied with non-breaking spaces instead. */
+.heroCopy > .h1 {
+  justify-self: stretch;
+  text-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .keepPhone {
+    white-space: nowrap;
+  }
+}
 .heroCopy > .lede { grid-area: lede; }
 .heroCopy > .heroSide { grid-area: side; }
 .heroCopy > .promiseText { grid-area: promise; }
@@ -440,8 +457,14 @@ details[open] > summary .plus {
     gap: 12px;
     padding-bottom: 24px;
   }
+  /* Dec 5 2026: 8.5vw, not 9vw. At 9vw the last line ("without paying for
+     ads.") had only about 10px to spare on every phone, as the size and the
+     width grow together, so Safari's first pass (the stand-in font before
+     Outfit, or the words still blurring in) put "ads." on a fourth line and
+     the whole headline dropped a line once it settled. This leaves 20px or
+     more at every phone width. */
   .heroCopy .h1 {
-    font-size: clamp(32px, 9vw, 38px);
+    font-size: clamp(30px, 8.5vw, 36px);
   }
   .lede {
     font-size: 15px;
@@ -452,8 +475,8 @@ details[open] > summary .plus {
     margin-top: 12px;
     font-size: 15px;
     line-height: 1.4;
-    /* even lines, never "there." alone on the last */
-    text-wrap: balance;
+    /* plain wrapping, like the headline above (Dec 5 2026); "get there." is
+       tied in the markup so it never ends alone */
   }
   .shield {
     width: 19px;
@@ -492,8 +515,8 @@ details[open] > summary .plus {
   .proofText {
     min-width: 0;
     font-size: 13px;
-    /* two even lines, never "built" alone on the second */
-    text-wrap: balance;
+    /* plain wrapping, like the headline (Dec 5 2026); "we've built" is tied
+       in the markup so "built" never ends alone */
   }
   .proofLong {
     display: none;
@@ -504,8 +527,11 @@ details[open] > summary .plus {
 }
 
 /* the headline, sub-line and promise at the top left, the buttons and
-   trust line at the bottom right */
-@media (min-width: 761px) {
+   trust line at the bottom right. From 1024px wide (Dec 5 2026; it was
+   761px): on tablets the right column took the trust line's full length,
+   about 650px, and left the headline 13px, one word a line, so tablets
+   now stack like phones. */
+@media (min-width: 1024px) {
   .heroCard {
     align-items: stretch;
   }
@@ -526,6 +552,16 @@ details[open] > summary .plus {
     justify-self: end;
     justify-items: end;
     gap: 18px;
+  }
+}
+
+/* laptops and tablets on their side (1024 to 1439px, Dec 5 2026): the right
+   column held the trust line on one line, about 650px, so the headline got 7
+   lines at 1024 and 5 at 1280; capped here, the trust line wraps under the
+   faces. From 1440 (the layout William approved) it's as it was. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .heroSide {
+    max-width: 400px;
   }
 }
 

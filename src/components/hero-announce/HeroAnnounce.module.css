@@ -1,0 +1,227 @@
+/* The homepage hero's SEO announcement (Dec 5 2026): /seo's ink #0e0d0b and
+   yellow #fbe35a, Outfit for the title and DM Sans (the hero's own body
+   face) for the small lines. HomeHero's .announce places it: the bottom
+   right corner on desktop; on phones it covers the hero and the banner
+   places itself above Safari's toolbar. */
+
+.wrap {
+  --ink: #0e0d0b;
+  --yellow: #fbe35a;
+  animation: announce-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wrap[data-leaving] {
+  animation: announce-out 0.26s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes announce-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+@keyframes announce-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap,
+  .wrap[data-leaving] {
+    animation-duration: 0.01s;
+  }
+}
+
+/* phones: along the foot, above Safari's toolbar */
+@media (max-width: 767px) {
+  .wrap {
+    position: absolute;
+    right: 16px;
+    bottom: calc(20px + (var(--lvh, 1lvh) - var(--svh, 1svh)) * 100);
+    left: 16px;
+    pointer-events: auto;
+  }
+}
+
+/* the card, the link over all of it, the × over the link */
+.box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 18px 40px rgb(0 0 0 / 0.35);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.hit:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 3px;
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.close:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.title {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.line {
+  color: rgb(255 255 255 / 0.68);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+
+.more svg {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.box:hover .more svg {
+  transform: translateX(3px);
+}
+
+/* the lighthouse canvas fills its frame (HeroDither puts the canvas at 0 0) */
+.dither {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* ---- desktop: the card with the lighthouse tile ------------------------- */
+
+.tile {
+  display: flex;
+  gap: 16px;
+  width: 340px;
+  padding: 10px;
+}
+
+.tileArt {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 104px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.tileText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 24px;
+}
+
+.tileText .chip {
+  margin-bottom: 4px;
+}
+
+.tile .title {
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.tile .more {
+  margin-top: 4px;
+  color: var(--yellow);
+  font-size: 13.5px;
+}
+
+/* ---- phones: the banner -------------------------------------------------- */
+
+.banner {
+  height: 112px;
+}
+
+.bannerShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(14 13 11 / 0.95) 0%, rgb(14 13 11 / 0.7) 45%, rgb(14 13 11 / 0) 75%);
+  pointer-events: none;
+}
+
+.bannerText {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  max-width: 62%;
+  pointer-events: none;
+}
+
+.banner .title {
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+.banner .line {
+  font-size: 13px;
+}
+
+.banner .close {
+  background: rgb(14 13 11 / 0.55);
+}
