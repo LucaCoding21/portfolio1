@@ -23,7 +23,8 @@ export type { ReportView } from "@/lib/seoReportShared";
  *                                   next), date (YYYY-MM-DD)
  *   seo_reports/{id}/months/{YYYY-MM}  month, values {metricId: n},
  *                                   ranks {keywordId: position, 0 = not
- *                                   showing yet}
+ *                                   showing yet}, rivals {competitor
+ *                                   domain: searches on page 1}
  *
  * A report that is switched off (active false) reads as not found. The token
  * is 16 random characters, so a link can't be guessed.
@@ -112,7 +113,13 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   const months: ReportMonth[] = monthSnap.docs
     .map((m) => {
       const x = m.data();
-      return { month: str(x.month) || m.id, values: numMap(x.values), ranks: numMap(x.ranks) };
+      const rivals = numMap(x.rivals);
+      return {
+        month: str(x.month) || m.id,
+        values: numMap(x.values),
+        ranks: numMap(x.ranks),
+        ...(Object.keys(rivals).length > 0 ? { rivals } : {}),
+      };
     })
     .filter((m) => /^\d{4}-\d{2}$/.test(m.month) && (!baseMonth || m.month >= baseMonth));
 
