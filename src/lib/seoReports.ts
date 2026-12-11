@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { after } from "next/server";
 import type { DocumentData } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebaseAdmin";
 import { ga4ByMonth } from "@/lib/ga4";
@@ -27,6 +28,8 @@ export type { ReportView } from "@/lib/seoReportShared";
  *                                   ranks {keywordId: position, 0 = not
  *                                   showing yet}, rivals {competitor
  *                                   domain: {keywordId: position}}
+ *                                   last_live {YYYY-MM: {metricId: n}}: the
+ *                                   last live numbers, saved here
  *   seo_reports/{id}/local/{YYYY-MM}   Google Maps and AI scans, city by city
  *
  * A report with `cities` shows where the client is found in each of them
@@ -214,6 +217,10 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         ? Promise.all(liveMonths.map((m) => rankTrackerRivals(rankProject, dayFor(m), m === thisMonth)))
         : null,
     ]);
+    // The last numbers each source gave. One that's slow to answer shows its
+    // last one rather than "Counting" next to the others.
+    const lastLive = d.last_live && typeof d.last_live === "object" ? (d.last_live as Record<string, unknown>) : {};
+    const changed: Record<string, Record<string, number>> = {};
     for (const [i, month] of liveMonths.entries()) {
       const g = ga4?.[month];
       const values: Record<string, number> = {};
@@ -222,6 +229,14 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         if (source === "google_visitors" && ga4) values[id] = g?.googleVisitors ?? 0;
         if (source === "phone_clicks" && ga4) values[id] = g?.phoneTaps ?? 0;
         if (source === "inquiries" && inquiries) values[id] = inquiries[month] ?? 0;
+      }
+      const last = numMap(lastLive[month]);
+      for (const id of Object.keys(sources)) {
+        if (values[id] == null) {
+          if (last[id] != null) values[id] = last[id];
+        } else if (values[id] !== last[id]) {
+          (changed[month] ??= {})[id] = values[id];
+        }
       }
       const ranks: Record<string, number> = {};
       const rows = positions?.[i];
@@ -255,6 +270,13 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
       const entry = { month, values, ranks, ...(rivalRanks ? { rivals: rivalRanks } : {}) };
       if (month === thisMonth) soFar = entry;
       else months.push(entry);
+    }
+    if (Object.keys(changed).length > 0) {
+      after(() =>
+        doc.ref
+          .set({ last_live: changed }, { merge: true })
+          .catch((err: unknown) => console.error("Saving live numbers failed:", err instanceof Error ? err.message : err)),
+      );
     }
   }
   months.sort((a, b) => (a.month < b.month ? 1 : -1));

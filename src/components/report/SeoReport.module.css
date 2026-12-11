@@ -219,7 +219,6 @@
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
 }
 
 .tDelta,
@@ -1112,8 +1111,22 @@
     gap: 6px;
   }
 
+  /* three across: labels, numbers and notes each share a row, so the numbers
+     line up even where one label wraps */
   .tiles[data-n="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tiles[data-n="3"] .tile {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    gap: 5px;
+    padding: 11px 10px;
+  }
+
+  .tiles[data-n="3"] .tLabel {
+    font-size: 11.5px;
+    line-height: 1.35;
   }
 
   .won {

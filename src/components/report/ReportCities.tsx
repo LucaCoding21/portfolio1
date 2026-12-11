@@ -17,7 +17,7 @@ const LEGEND: [Level, string][] = [
   ["one", "1"],
   ["three", "2 to 3"],
   ["ten", "4 to 10"],
-  ["far", "11 and up"],
+  ["far", "11+"],
 ];
 const SIDE: Record<CityView["side"], string> = { l: c.sideL!, r: c.sideR!, t: c.sideT!, b: c.sideB! };
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
