@@ -10,8 +10,12 @@
  * colours are the SEO page's yellows (the CRO cards' bar gradient, #e9d95c to
  * #f7f0c4, and the #1 badges' #fbe35a), no blue.
  *
- * The client only looks: the one thing to press is a month. Everything is
- * logged in Command Center (its SEO reports page).
+ * The client only looks: they press a month, or a city for its details.
+ * Everything is logged in Command Center (its SEO projects page).
+ *
+ * Dec 2026: jobs won from Google go at the very top once there is one, a
+ * report with cities shows where the client is found in each (ReportCities),
+ * and the work runs from now to next to done, cut to a few lines each.
  */
 import Image from "next/image";
 import { useMemo, useState } from "react";
@@ -28,6 +32,7 @@ import {
   type ReportView,
   type ReportWork,
 } from "@/lib/seoReportShared";
+import ReportCities from "./ReportCities";
 import s from "./SeoReport.module.css";
 
 const bare = (url: string) => url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
@@ -66,6 +71,12 @@ const Chevron = () => (
 /** Searches and competitors shown before "Show all". */
 const RANKS_SHOWN = 5;
 const RIVALS_SHOWN = 3;
+/** Lines of work shown before "Show all". */
+const DONE_SHOWN = 5;
+const NEXT_SHOWN = 3;
+const SALES_SHOWN = 4;
+/** A job won this recently is tagged "New". */
+const NEW_DAYS = 14;
 
 /**
  * "Show all ..." under a cut-down list. Closing it shrinks the list above the
@@ -103,11 +114,25 @@ export default function SeoReport({ report }: { report: ReportView }) {
   const [month, setMonth] = useState(report.defaultMonth);
   const [allRanks, setAllRanks] = useState(false);
   const [allRivals, setAllRivals] = useState(false);
+  const [today] = useState(() => Date.now());
   const data = report.months.find((m) => m.month === month) ?? null;
   const done = report.work.filter((w) => w.status === "done" && w.date.startsWith(month));
   const doing = report.work.filter((w) => w.status === "doing");
   const next = report.work.filter((w) => w.status === "next");
   const empty = report.work.length === 0 && report.months.length === 0;
+
+  // Where they're found, city by city, and the closest earlier month to
+  // compare with. A report with cities leaves out the by-month chart.
+  const cities = report.cities[month];
+  const citiesBefore = Object.keys(report.cities)
+    .filter((m) => m < month)
+    .sort()
+    .at(-1);
+  const hasCities = Object.keys(report.cities).length > 0;
+
+  // Jobs won from Google, up to the end of the month shown.
+  const sales = report.sales.filter((x) => x.date.slice(0, 7) <= month);
+  const won = sales.reduce((sum, x) => sum + (x.amount ?? 0), 0);
 
   // Numbers for the month: only the metrics it has (none = still to come).
   const tiles = report.metrics.filter((m) => data?.values[m.id] != null);
@@ -237,9 +262,37 @@ export default function SeoReport({ report }: { report: ReportView }) {
             <p className={s.soft}>Your report is being set up. The first things we do will show up here.</p>
           ) : (
             <>
+              {sales.length > 0 && (
+                <section className={s.won} aria-label="Jobs won from Google">
+                  <div className={s.wonSide}>
+                    <span className={s.wonLabel}>Jobs won from Google</span>
+                    <b className={s.wonBig}>{won > 0 ? formatMetric(won, "money") : sales.length}</b>
+                    <span className={s.wonSub}>
+                      {won > 0 && `${sales.length} ${sales.length === 1 ? "job" : "jobs"} `}since {monthName(report.startedMonth ?? month)}
+                    </span>
+                  </div>
+                  <ul className={s.wonList}>
+                    {sales.slice(0, SALES_SHOWN).map((x, i) => (
+                      <li key={i}>
+                        <span>
+                          {dayLabel(x.date)}
+                          {today - Date.parse(`${x.date}T12:00:00Z`) < NEW_DAYS * 86_400_000 && <em>New</em>}
+                        </span>
+                        {x.amount != null ? <b>{formatMetric(x.amount, "money")}</b> : <small>Amount to come</small>}
+                      </li>
+                    ))}
+                    {sales.length > SALES_SHOWN && (
+                      <li>
+                        <small>And {sales.length - SALES_SHOWN} more</small>
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              )}
+
               {report.metrics.length > 0 &&
                 (tiles.length > 0 ? (
-                  <div className={s.tiles}>
+                  <div className={s.tiles} data-n={tiles.length}>
                     {tiles.map((m) => {
                       const change = metricChange(report.months, month, m);
                       const vs = change ? (change.lastMonth ? "last month" : monthName(change.against)) : "";
@@ -269,7 +322,7 @@ export default function SeoReport({ report }: { report: ReportView }) {
                     })}
                   </div>
                 ) : month === counting ? (
-                  <div className={s.tiles}>
+                  <div className={s.tiles} data-n={report.metrics.length}>
                     {report.metrics.map((m) => {
                       const now = report.soFar?.month === month ? report.soFar.values[m.id] : undefined;
                       return (
@@ -292,7 +345,15 @@ export default function SeoReport({ report }: { report: ReportView }) {
                   </div>
                 ) : null)}
 
-              {first && (chart.length > 1 || (chart.length > 0 && ghost)) && (
+              {cities && (
+                <ReportCities
+                  key={month}
+                  cities={cities}
+                  before={citiesBefore ? { month: citiesBefore, cities: report.cities[citiesBefore]! } : null}
+                />
+              )}
+
+              {!hasCities && first && (chart.length > 1 || (chart.length > 0 && ghost)) && (
                 <section className={s.block}>
                   <h2 className={s.head}>{first.label} by month</h2>
                   <div
@@ -450,6 +511,23 @@ export default function SeoReport({ report }: { report: ReportView }) {
                 </section>
               )}
 
+              {(doing.length > 0 || next.length > 0) && (
+                <section className={s.block}>
+                  {doing.length > 0 && (
+                    <>
+                      <h2 className={s.head}>What we&rsquo;re working on now</h2>
+                      <WorkList list={doing} />
+                    </>
+                  )}
+                  {next.length > 0 && (
+                    <>
+                      <h2 className={`${s.head} ${doing.length > 0 ? s.headGap : ""}`}>Next up</h2>
+                      <WorkList list={next} shown={NEXT_SHOWN} />
+                    </>
+                  )}
+                </section>
+              )}
+
               {/* The starting point is from before we began, so no work for it. */}
               {!(month === baseMonth && done.length === 0) && (
                 <section className={s.block}>
@@ -458,38 +536,9 @@ export default function SeoReport({ report }: { report: ReportView }) {
                     {done.length > 0 && <span className={s.count}>{done.length}</span>}
                   </h2>
                   {done.length > 0 ? (
-                    <ul className={s.checks}>
-                      {done.map((w) => (
-                        <WorkLine key={w.id} w={w} />
-                      ))}
-                    </ul>
+                    <WorkList key={month} list={done} shown={DONE_SHOWN} />
                   ) : (
                     <p className={s.sub}>Nothing logged for {monthName(month)} yet.</p>
-                  )}
-                </section>
-              )}
-
-              {(doing.length > 0 || next.length > 0) && (
-                <section className={s.block}>
-                  {doing.length > 0 && (
-                    <>
-                      <h2 className={s.head}>What we&rsquo;re working on now</h2>
-                      <ul className={s.checks}>
-                        {doing.map((w) => (
-                          <WorkLine key={w.id} w={w} />
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  {next.length > 0 && (
-                    <>
-                      <h2 className={`${s.head} ${doing.length > 0 ? s.headGap : ""}`}>Next up</h2>
-                      <ul className={s.checks}>
-                        {next.map((w) => (
-                          <WorkLine key={w.id} w={w} />
-                        ))}
-                      </ul>
-                    </>
                   )}
                 </section>
               )}
@@ -533,6 +582,21 @@ export default function SeoReport({ report }: { report: ReportView }) {
         </a>
       </main>
     </div>
+  );
+}
+
+/** A list of work, cut to the first `shown` lines with "Show all" under them. */
+function WorkList({ list, shown = Infinity }: { list: ReportWork[]; shown?: number }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <ul className={s.checks}>
+        {(all ? list : list.slice(0, shown)).map((w) => (
+          <WorkLine key={w.id} w={w} />
+        ))}
+      </ul>
+      {list.length > shown && <ShowMore open={all} label={`Show all ${list.length}`} onChange={setAll} />}
+    </>
   );
 }
 

@@ -4,6 +4,8 @@
  * as importing firebase-admin into a client component breaks the bundle.
  */
 
+import type { CityView, Sale } from "@/lib/reportCities";
+
 export type MetricKind = "number" | "money" | "percent";
 export type WorkStatus = "done" | "doing" | "next";
 
@@ -74,6 +76,11 @@ export interface ReportView {
    * from a PostHog endpoint (lead_sent per month).
    */
   soFar: { month: string; values: Record<string, number>; ranks?: Record<string, number>; rivals?: Record<string, Record<string, number>> } | null;
+  /** Where the client shows up, city by city, for each month ("2026-12"). Empty
+   * on a report with no cities, which shows its searches and competitors. */
+  cities: Record<string, CityView[]>;
+  /** Jobs won from Google since the work started, newest first. */
+  sales: Sale[];
 }
 
 // ---- The month math, as Command Center's lib/seo-reports.ts does it ----

@@ -4,6 +4,8 @@ import { firestore } from "@/lib/firebaseAdmin";
 import { ga4ByMonth } from "@/lib/ga4";
 import { endpointMonthlyCounts } from "@/lib/posthogEndpoint";
 import { rankTrackerPositions, rankTrackerRivals } from "@/lib/ahrefsRankTracker";
+import { citiesByMonth, readCities } from "@/lib/seoReportCities";
+import { salesFromGoogle } from "@/lib/salesFeed";
 import { shiftMonth } from "@/lib/seoReportShared";
 import type { MetricKind, ReportKeyword, ReportRival, ReportMetric, ReportMonth, ReportView, ReportWork, WorkStatus } from "@/lib/seoReportShared";
 
@@ -25,6 +27,11 @@ export type { ReportView } from "@/lib/seoReportShared";
  *                                   ranks {keywordId: position, 0 = not
  *                                   showing yet}, rivals {competitor
  *                                   domain: {keywordId: position}}
+ *   seo_reports/{id}/local/{YYYY-MM}   Google Maps and AI scans, city by city
+ *
+ * A report with `cities` shows where the client is found in each of them
+ * (seoReportCities.ts) instead of its keywords and competitors, and one with
+ * a `sales_feed` the jobs it won them (salesFeed.ts).
  *
  * A report that is switched off (active false) reads as not found. The token
  * is 16 random characters, so a link can't be guessed.
@@ -77,7 +84,9 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
       label: str(m.label),
       kind: (["number", "money", "percent"].includes(m.kind) ? m.kind : "number") as MetricKind,
     }));
-  const keywords: ReportKeyword[] = (Array.isArray(d.keywords) ? d.keywords : [])
+  // Cities take the place of the keyword list and the competitors.
+  const cityList = readCities(d.cities);
+  const keywords: ReportKeyword[] = (Array.isArray(d.keywords) && cityList.length === 0 ? d.keywords : [])
     .filter((k: DocumentData) => k && str(k.id) && str(k.term))
     .map((k: DocumentData) => ({
       id: str(k.id),
@@ -152,7 +161,7 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   // project that Command Center lists, as "apexrailings.com" or
   // {domain, name} ("Apex Railing Solutions").
   const rivals: ReportRival[] = [];
-  for (const c of Array.isArray(tracker?.competitors) ? (tracker.competitors as unknown[]) : []) {
+  for (const c of Array.isArray(tracker?.competitors) && cityList.length === 0 ? (tracker.competitors as unknown[]) : []) {
     const o = c && typeof c === "object" ? (c as DocumentData) : null;
     const domain = str(o ? o.domain : c).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) || rivals.some((r) => r.domain === domain)) continue;
@@ -162,6 +171,27 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   const sameSearch = (k: ReportKeyword, r: { keyword: string; location: string }) =>
     r.keyword.toLowerCase() === k.term.toLowerCase() && (!k.location || r.location.split(",")[0]!.trim() === k.location);
   const liveFrom = startedMonth && startedMonth <= thisMonth ? startedMonth : null;
+  // Ahrefs dates its checks in UTC: an evening check in Vancouver is
+  // tomorrow's, so this month asks for today's UTC date.
+  const utcToday = new Date().toISOString().slice(0, 10);
+  const dayFor = (m: string) => (m === thisMonth ? utcToday : monthEndDay(m));
+  const sinceStart: string[] = [];
+  for (let m = liveFrom; m && m <= thisMonth; m = shiftMonth(m, -1)) sinceStart.push(m);
+  const extras = Promise.all([
+    cityList.length > 0
+      ? citiesByMonth(
+          doc.ref,
+          cityList,
+          rankProject,
+          sinceStart.map((m) => ({ month: m, day: dayFor(m), current: m === thisMonth })),
+        ).catch((err: unknown) => {
+          // The rest of the report still shows.
+          console.error("Report cities failed:", err instanceof Error ? err.message : err);
+          return {};
+        })
+      : {},
+    startedMonth && str(d.sales_feed) ? salesFromGoogle(str(d.sales_feed), `${startedMonth}-01`) : [],
+  ]);
   const liveMonths: string[] = [];
   for (let m = liveFrom; m && m <= thisMonth; m = shiftMonth(m, -1)) {
     if (!months.some((x) => x.month === m && Object.keys(x.values).length > 0)) liveMonths.push(m);
@@ -174,10 +204,6 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
         ? { projectId: str(ph.project_id), name: str(ph.endpoint), version: typeof ph.version === "number" ? ph.version : null }
         : null;
     const kinds = Object.values(sources);
-    // Ahrefs dates its checks in UTC: an evening check in Vancouver is
-    // tomorrow's, so this month asks for today's UTC date.
-    const utcToday = new Date().toISOString().slice(0, 10);
-    const dayFor = (m: string) => (m === thisMonth ? utcToday : monthEndDay(m));
     const [ga4, inquiries, positions, rivalRows] = await Promise.all([
       propertyId && liveFrom && kinds.some((s) => s !== "inquiries") ? ga4ByMonth(propertyId, liveFrom) : null,
       phRef && kinds.includes("inquiries") ? endpointMonthlyCounts(phRef) : null,
@@ -237,7 +263,6 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
   for (const m of months) if (Object.keys(m.values).length || Object.keys(m.ranks).length) set.add(m.month);
   for (const w of work) if (w.status === "done") set.add(w.date.slice(0, 7));
   if (soFar) set.add(soFar.month);
-  const monthList = [...set].sort().reverse();
 
   const updatedAt = toDate(d.updated_at) ?? toDate(d.created_at) ?? new Date();
 
@@ -250,6 +275,10 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     const t = str(ref.data()?.token);
     if (REPORT_TOKEN_RE.test(t)) giftLink = `/g/${t}`;
   }
+
+  const [cities, sales] = await extras;
+  for (const m of Object.keys(cities)) set.add(m);
+  const monthList = [...set].sort().reverse();
 
   return {
     business: str(d.business),
@@ -266,6 +295,8 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
     giftLink,
     rivals,
     soFar,
+    cities,
+    sales,
   };
 });
 

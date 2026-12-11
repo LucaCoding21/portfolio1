@@ -247,6 +247,94 @@
   flex: none;
 }
 
+/* jobs won from Google (Dec 2026): the one yellow block, above everything */
+.won {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  margin-top: 16px;
+  border-radius: 14px;
+  background: var(--yellow);
+}
+
+.won + .tiles {
+  margin-top: 8px;
+}
+
+.wonSide {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+}
+
+.wonLabel {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.wonBig {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(44px, 5.2vw, 64px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.wonSub {
+  color: #5c4d00;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.wonList {
+  margin: 0;
+  padding: 8px 16px;
+  list-style: none;
+}
+
+.wonList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid rgb(0 0 0 / 0.1);
+}
+
+.wonList li:first-child {
+  border-top: 0;
+}
+
+.wonList span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wonList em {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.wonList b {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.wonList small {
+  color: #5c4d00;
+  font-size: 13px;
+}
+
 /* a month still being counted (Dec 2026): the working-on dot in place of the
    number, at the number's height so the tiles line up */
 .tCounting {
@@ -1024,6 +1112,18 @@
     gap: 6px;
   }
 
+  .tiles[data-n="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .won {
+    grid-template-columns: 1fr;
+  }
+
+  .wonList {
+    padding: 0 16px 6px;
+  }
+
   .tile {
     padding: 12px;
     border-radius: 12px;
@@ -1035,6 +1135,11 @@
 
   .tValue {
     font-size: 28px;
+  }
+
+  .tiles[data-n="3"] .tCounting {
+    gap: 6px;
+    font-size: 14px;
   }
 
   .tDelta,

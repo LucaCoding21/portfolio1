@@ -1,0 +1,469 @@
+/* "Where people find you" on an SEO client's report (ReportCities), Dec 2026.
+   Uses the report's own colours and type from SeoReport.module.css's .page. */
+
+/* one colour scale for every place: 1, 2 to 3, 4 to 10, the rest */
+.card [data-level],
+.cities [data-level] {
+  --c: #d6452f;
+  --t: #fff;
+  --tint: #fadfd9;
+  --tint-ink: #92301d;
+}
+
+.card [data-level="one"],
+.cities [data-level="one"] {
+  --c: #1f8a65;
+  --t: #fff;
+  --tint: #dff0e8;
+  --tint-ink: #14694c;
+}
+
+.card [data-level="three"],
+.cities [data-level="three"] {
+  --c: #f6d93a;
+  --t: #1a1613;
+  --tint: #fdf3b4;
+  --tint-ink: #5c4d00;
+}
+
+.card [data-level="ten"],
+.cities [data-level="ten"] {
+  --c: #f29a3f;
+  --t: #1a1613;
+  --tint: #fde5cc;
+  --tint-ink: #7a3f00;
+}
+
+/* ---------- the Washington card ---------- */
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--tile);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 18px 16px;
+}
+
+.big {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(44px, 5.2vw, 64px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.bigLabel {
+  margin: 8px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.legend {
+  display: grid;
+  gap: 9px;
+  margin: auto 0 0;
+  padding: 22px 0 0;
+  list-style: none;
+  color: var(--label);
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.legend b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.legend i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+
+.wa,
+.map {
+  position: relative;
+  width: 100%;
+  background-color: #e7e4dc;
+  background-size: 100% 100%;
+  container-type: inline-size;
+}
+
+.pin {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin: -16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pin i {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--t);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.2s var(--ease);
+}
+
+.pin:hover i {
+  transform: scale(1.12);
+}
+
+.pin span {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #f8f6f1,
+    0 0 3px #f8f6f1,
+    0 0 5px #f8f6f1;
+}
+
+.sideR span {
+  top: 50%;
+  left: 34px;
+  transform: translateY(-50%);
+}
+
+.sideL span {
+  top: 50%;
+  right: 34px;
+  transform: translateY(-50%);
+}
+
+.sideT span {
+  bottom: 33px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.sideB span {
+  top: 33px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* ---------- a row per city ---------- */
+
+.cities {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.city {
+  border-radius: 14px;
+  background: var(--tile);
+  scroll-margin: 16px;
+}
+
+.cityBtn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px 11px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+
+.cityBtn[aria-expanded="false"]:hover {
+  background: var(--chip);
+}
+
+.cityText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cityText b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cityText span {
+  color: var(--label);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.state {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  transition: transform 0.2s var(--ease);
+}
+
+.cityBtn[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* ---------- an open city ---------- */
+
+.body {
+  display: grid;
+  gap: 16px;
+  padding: 4px 14px 14px 16px;
+}
+
+.body[data-map] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+}
+
+.groups {
+  display: grid;
+  align-content: start;
+  gap: 15px;
+}
+
+.groupHead {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ai {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.ai b {
+  font-weight: 700;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 5px 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.chip b {
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--c);
+  color: var(--t);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+button.chip {
+  cursor: pointer;
+  transition: box-shadow 0.15s var(--ease);
+}
+
+button.chip:hover {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+button.chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.map {
+  align-self: start;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(19px, 5.4cqw, 28px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--t);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
+  font-size: clamp(10px, 2.4cqw, 12.5px);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+
+.town {
+  position: absolute;
+  color: #57534b;
+  font-size: clamp(9.5px, 2.2cqw, 11.5px);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #e7e4dc,
+    0 0 3px #e7e4dc;
+  transform: translate(-50%, -50%);
+}
+
+.credit {
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  color: var(--muted);
+  font-size: 8.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .pin i {
+    transition: none;
+  }
+}
+
+/* ---------- phones ---------- */
+
+@media (max-width: 600px) {
+  .card {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    padding: 14px;
+  }
+
+  .legend {
+    grid-template-columns: auto 1fr;
+    gap: 7px 14px;
+    margin: 0;
+    padding-top: 14px;
+    font-size: 12px;
+  }
+
+  .legend li {
+    gap: 6px;
+  }
+
+  .legend i {
+    width: 12px;
+    height: 12px;
+  }
+
+  .pin {
+    width: 24px;
+    height: 24px;
+    margin: -12px;
+  }
+
+  .pin i {
+    inset: 1px;
+    border-width: 1.5px;
+    font-size: 10.5px;
+  }
+
+  .pin span {
+    font-size: 11px;
+  }
+
+  .sideR span {
+    left: 25px;
+  }
+
+  .sideL span {
+    right: 25px;
+  }
+
+  .sideT span {
+    bottom: 24px;
+  }
+
+  .sideB span {
+    top: 24px;
+  }
+
+  .cityBtn {
+    gap: 9px;
+    padding: 11px 12px;
+  }
+
+  .cityText span {
+    font-size: 12.5px;
+  }
+
+  .state {
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+
+  .body,
+  .body[data-map] {
+    grid-template-columns: 1fr;
+    padding: 2px 12px 12px;
+  }
+
+  .town[data-small] {
+    display: none;
+  }
+}
