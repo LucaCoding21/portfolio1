@@ -187,6 +187,7 @@ export const getReportByToken = cache(async (token: string): Promise<ReportView 
           cityList,
           rankProject,
           sinceStart.map((m) => ({ month: m, day: dayFor(m), current: m === thisMonth })),
+          str(d.local_falcon?.place_id) ? { placeId: str(d.local_falcon.place_id), checkedAt: Number(d.local_checked_at) || 0 } : null,
         ).catch((err: unknown) => {
           // The rest of the report still shows.
           console.error("Report cities failed:", err instanceof Error ? err.message : err);

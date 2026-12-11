@@ -1,5 +1,7 @@
 import type { DocumentData, DocumentReference } from "firebase-admin/firestore";
+import { after } from "next/server";
 import { rankTrackerPositions, type RankRow } from "@/lib/ahrefsRankTracker";
+import { cityRuns, hasLocalFalcon, isAi, listScans, scanGrid } from "@/lib/localFalcon";
 import { BASE_MAPS, cityProof, type CityMapSearch, type CitySearch, type CityView } from "@/lib/reportCities";
 
 /**
@@ -8,17 +10,25 @@ import { BASE_MAPS, cityProof, type CityMapSearch, type CitySearch, type CityVie
  *   seo_reports/{id}.cities[]          id, name, short, lat, lng, side, and
  *                                      `locations`: the Rank Tracker cities
  *                                      that count as this one ("Seattle",
- *                                      "Bellevue")
+ *                                      "Bellevue"), and `map`: its dot
+ *                                      map's base (BASE_MAPS), if it has one
+ *   seo_reports/{id}.local_falcon      place_id: the business on Google Maps
+ *   seo_reports/{id}.local_checked_at  when we last looked for new scans (ms)
  *   seo_reports/{id}/local/{YYYY-MM}   one month's Local Falcon scans:
  *                                      cities {id: {ai, map, lats[], lngs[],
  *                                      maps[{term, place, ranks[]}]}}, and
  *                                      google[{term, location, position}],
  *                                      the positions that day, used only if
- *                                      Ahrefs doesn't answer
+ *                                      Ahrefs doesn't answer; runs {id:
+ *                                      "day#scans"}, what it was made from
  *
- * Google positions are live from Ahrefs Rank Tracker. The scans are saved
- * once a month; a month without any shows the newest ones before it.
+ * Google positions are live from Ahrefs Rank Tracker. Scans are copied from
+ * Local Falcon once its monthly run is in: a visit to the report looks for new
+ * ones, at most every few hours and after the page has gone out, so it never
+ * slows anyone down. A month without any shows the newest ones before it.
  */
+
+const LOOK_EVERY = 6 * 60 * 60 * 1000;
 
 interface CityConfig {
   id: string;
@@ -28,6 +38,7 @@ interface CityConfig {
   lng: number;
   side: CityView["side"];
   locations: string[];
+  map: string | null;
 }
 
 interface LocalCity {
@@ -62,6 +73,7 @@ export function readCities(v: unknown): CityConfig[] {
         lng,
         side: (["l", "r", "t", "b"].includes(c.side) ? c.side : "r") as CityView["side"],
         locations: list(c.locations).map(str).filter(Boolean),
+        map: BASE_MAPS[str(c.map)] ? str(c.map) : null,
       },
     ];
   });
@@ -142,6 +154,8 @@ export async function citiesByMonth(
   cities: CityConfig[],
   rankProject: number | null,
   months: { month: string; day: string; current: boolean }[],
+  /** The report's Local Falcon business, and when its scans were last looked for. */
+  falcon: { placeId: string; checkedAt: number } | null,
 ): Promise<Record<string, CityView[]>> {
   const [snap, positions] = await Promise.all([
     ref.collection("local").get(),
@@ -160,5 +174,72 @@ export async function citiesByMonth(
       .map((c) => cityView(c, rows, scans?.cities[c.id]))
       .sort((a, b) => (a.best ?? 999) - (b.best ?? 999));
   });
+
+  if (falcon && hasLocalFalcon() && Date.now() - falcon.checkedAt > LOOK_EVERY) {
+    after(async () => {
+      try {
+        await ref.set({ local_checked_at: Date.now() }, { merge: true });
+        // This month and the one before, in case nobody looked since its run.
+        for (const [i, m] of months.entries()) {
+          if (i < months.length - 2) continue;
+          await saveScans(ref, falcon.placeId, cities, m.month, positions[i] ?? []);
+        }
+      } catch (err) {
+        console.error("Local Falcon scans failed:", err instanceof Error ? err.message : err);
+      }
+    });
+  }
   return out;
+}
+
+/** Copies a month's Local Falcon run into the report, if it isn't there yet. */
+export async function saveScans(ref: DocumentReference, placeId: string, cities: CityConfig[], month: string, rows: RankRow[]): Promise<boolean> {
+  const scans = (await listScans(placeId, `${month}-01`)).filter((s) => s.day.startsWith(month));
+  const runs = cityRuns(scans, cities);
+  if (Object.keys(runs).length === 0) return false;
+
+  const docs = (await ref.collection("local").get()).docs.sort((a, b) => (a.id < b.id ? 1 : -1));
+  const saved = docs.find((x) => x.id === month)?.data();
+  const before = docs.find((x) => x.id <= month)?.data();
+  const signature = Object.fromEntries(Object.entries(runs).map(([id, r]) => [id, `${r.day}#${r.scans.length}`]));
+  if (saved && Object.keys(signature).every((id) => obj(saved.runs)[id] === signature[id])) return false;
+
+  // A city with no scans this month keeps its last ones.
+  const out: Record<string, DocumentData> = { ...obj(before?.cities) };
+  for (const c of cities) {
+    const run = runs[c.id];
+    if (!run) continue;
+    const ai = run.scans.filter((s) => isAi(s) && Number.isFinite(s.share));
+    const maps = run.scans.filter((s) => s.platform === "google" && s.place > 0 && s.place <= 20);
+    let points: { lat: number; lng: number }[] = [];
+    const searches: DocumentData[] = [];
+    for (const s of maps) {
+      const grid = c.map ? await scanGrid(s.key) : [];
+      if (points.length === 0) points = grid;
+      const same = grid.length > 0 && grid.length === points.length;
+      searches.push({ term: s.keyword, place: s.place, ...(same ? { ranks: grid.map((p) => p.rank) } : {}) });
+    }
+    out[c.id] = {
+      // Every answer counts, also the ones that don't name them: Local
+      // Falcon's own campaign average leaves those out and reads far too high.
+      ...(ai.length > 0 ? { ai: Math.round(ai.reduce((sum, s) => sum + s.share, 0) / ai.length) } : {}),
+      ...(maps.length > 0 ? { maps: searches } : {}),
+      ...(points.length > 0 ? { map: c.map, lats: points.map((p) => p.lat), lngs: points.map((p) => p.lng) } : {}),
+    };
+  }
+  const google = rows
+    .filter((r) => r.checked && r.position !== null)
+    .map((r) => ({ term: r.keyword, location: r.location, position: r.position }));
+  await ref
+    .collection("local")
+    .doc(month)
+    .set({
+      month,
+      source: "Local Falcon API",
+      checked_at: new Date().toISOString().slice(0, 10),
+      runs: signature,
+      cities: out,
+      google: google.length > 0 ? google : list(before?.google),
+    });
+  return true;
 }
