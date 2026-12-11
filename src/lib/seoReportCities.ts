@@ -210,7 +210,10 @@ export async function saveScans(ref: DocumentReference, placeId: string, cities:
     const run = runs[c.id];
     if (!run) continue;
     const ai = run.scans.filter((s) => isAi(s) && Number.isFinite(s.share));
-    const maps = run.scans.filter((s) => s.platform === "google" && s.place > 0 && s.place <= 20);
+    // Shown only where they come up in at least half the city: the average
+    // place leaves out every spot where they don't, so one lucky spot would
+    // read as a place they hold.
+    const maps = run.scans.filter((s) => s.platform === "google" && s.place > 0 && s.place <= 20 && !(s.coverage < 0.5));
     let points: { lat: number; lng: number }[] = [];
     const searches: DocumentData[] = [];
     for (const s of maps) {

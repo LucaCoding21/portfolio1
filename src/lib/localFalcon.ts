@@ -20,6 +20,8 @@ export interface Scan {
   lng: number;
   /** Average place over the spots where the client shows up; 21 = none. */
   place: number;
+  /** The share of the spots where the client shows up, 0 to 1. */
+  coverage: number;
   /** AI scans: the share of answers that name the client, in percent. */
   share: number;
 }
@@ -60,6 +62,7 @@ export function toScan(r: Record<string, unknown>): Scan | null {
     lat: num(r.lat),
     lng: num(r.lng),
     place: num(r.arp),
+    coverage: num(r.found_in) / num(r.data_points),
     // The list gives the AI share in `solv` too.
     share: num(r.saiv ?? r.solv),
   };
@@ -102,8 +105,8 @@ const miles = (a: { lat: number; lng: number }, b: { lat: number; lng: number })
   Math.hypot((a.lat - b.lat) * 69, (a.lng - b.lng) * 69 * Math.cos((a.lat * Math.PI) / 180));
 
 /**
- * Each city's scans from one run: the day that month with the most of them
- * (the campaign), so a one-off test scan never replaces a whole run.
+ * Each city's scans from one run: the newest day that month. A day with far
+ * fewer scans than the fullest one is a one-off test, not a run.
  */
 export function cityRuns<C extends { id: string; lat: number; lng: number }>(scans: Scan[], cities: C[]): Record<string, { day: string; scans: Scan[] }> {
   const byCity: Record<string, Record<string, Scan[]>> = {};
@@ -114,7 +117,10 @@ export function cityRuns<C extends { id: string; lat: number; lng: number }>(sca
   }
   return Object.fromEntries(
     Object.entries(byCity).map(([id, days]) => {
-      const [day, list] = Object.entries(days).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1))[0]!;
+      const most = Math.max(...Object.values(days).map((d) => d.length));
+      const [day, list] = Object.entries(days)
+        .filter(([, d]) => d.length >= most / 2)
+        .sort((a, b) => (a[0] < b[0] ? 1 : -1))[0]!;
       return [id, { day, scans: list }];
     }),
   );
